@@ -1,6 +1,6 @@
 # Boundary Sampling in One-Step Flow Map Distillation
 
-[Paper](docs/report.pdf) · [Slides](docs/slides.pdf) · [Download the interactive lab](https://github.com/localrings/MLT_Project_Meanflow/raw/refs/heads/main/docs/lab.html) · [Method](#method) · [Results](#results) · [Checkpoints](#checkpoints) · [Reproduction](docs/reproduction.md)
+[Paper](docs/report.pdf) · [Slides](docs/slides.pdf) · [Download the interactive lab](https://github.com/localrings/MLT_Project_Meanflow/raw/refs/heads/main/docs/lab.html) · [Method](#method) · [Results](#results) · [Training states](https://github.com/localrings/MLT_Project_Meanflow/releases/tag/training-states-v1) · [Checkpoints](#checkpoints) · [Reproduction](docs/reproduction.md)
 
 **Where should a student see training intervals if it only gets one step to turn noise into data?** We held the distribution of interval lengths fixed and moved the intervals along the teacher trajectory. Eulerian map distillation (EMD) learned the most accurate one-step map with intervals ending at data. Lagrangian map distillation (LMD) did best with intervals starting at noise.
 
@@ -14,7 +14,7 @@ The direction reversed in **8 of 8 Gaussian mixture seeds** and **3 of 3 CIFAR-1
 
 Open [docs/lab.html](docs/lab.html) locally after downloading or cloning. Start with **Endpoints**, then switch from EMD to LMD while holding the seed fixed. Select **Reallocation** to compare a matched boundary against uniform replacement on exactly the same draws. The lab runs offline and displays 512 points per panel.
 
-To replay all released checkpoints on CPU with Python 3.10 or 3.11, run
+To replay all 288 GMM checkpoints in this checkout on CPU with Python 3.10 or 3.11, run
 
 ```bash
 git clone https://github.com/localrings/MLT_Project_Meanflow.git
@@ -52,17 +52,15 @@ Mean ± sample standard deviation of **coordinate MSE × 1,000** at 10,000 updat
 
 [Per-seed GMM history](results/gmm/history_coordinate.csv) · [CIFAR-10 accuracy and FID by inference budget](results/cifar10/10k/nfe_per_seed.csv)
 
-| Teacher | EMD · Data | EMD · Beta-left | EMD · Noise | LMD · Data | LMD · Noise |
-|:--:|:--:|:--:|:--:|:--:|:--:|
-| ![Teacher](docs/cifar10/teacher.png) | ![EMD Data](docs/cifar10/EMD_data.png) | ![EMD Beta-left](docs/cifar10/EMD_beta_left.png) | ![EMD Noise](docs/cifar10/EMD_noise.png) | ![LMD Data](docs/cifar10/LMD_data.png) | ![LMD Noise](docs/cifar10/LMD_noise.png) |
+![Five CIFAR-10 students compared with the teacher on eight identical noise inputs](docs/cifar10.png)
 
-*Matched CIFAR-10 generations. Each position uses the same starting noise across columns. Students use one evaluation at 10,000 updates, seed 0.*
+*Each column starts from the same noise. The first eight inputs are shown. The scores use all 128. These images were regenerated on CPU from the 10,000-update models for seed 0.*
 
 ### What changes the ranking?
 
 ![Paired GMM endpoint reversal, matched versus uniform replacement, and CIFAR-10 EMD across inference budgets](docs/mechanism.png)
 
-**A · More training.** Noise minus Data stayed positive for EMD and negative for LMD in all eight GMM pairs at 50,000 updates.
+**A · Endpoint reversal.** At 10,000 updates, the two slopes have opposite signs. Noise minus Data stayed positive for EMD and negative for LMD in all eight GMM pairs at 50,000 updates.
 
 **B · A controlled intervention.** Starting from the less accurate endpoint, we reassigned 10% of off-diagonal draws using the same mask and durations in each pair. Negative differences favor the matched boundary. Intervals are pointwise 95% paired Student t intervals over eight seeds.
 
@@ -76,6 +74,18 @@ EMD reached 0.02369 with Data and 0.04369 with uniform replacement. For LMD, bou
 **C · More student calls.** The best CIFAR-10 EMD sampler shifted from Data at one call to Beta-left at two and Uniform at four and eight. Image quality also changes the comparison. Across 5,000 generated images, Data had lower one-step pixel MSE than Beta-left (0.02248 vs 0.02395), while Beta-left had lower FID against real data (99.71 vs 113.84).
 
 ## Checkpoints
+
+**Continuing on another machine?** After [environment setup](docs/reproduction.md#2-set-up-training-on-linux), initialize an empty workspace and select one run. The [release](https://github.com/localrings/MLT_Project_Meanflow/releases/tag/training-states-v1) contains model parameters and training states. The [restoration guide](docs/reproduction.md#continue-a-published-run) covers evaluation, additional updates and resuming your own branch.
+
+```bash
+python src/run.py init ../mf-run
+python src/restore.py list
+python src/restore.py gmm ../mf-run LMD_boundary_a010_seed0 --budget intervention
+```
+
+For CIFAR-10, `list` prints **weights** for inference and **resume** once the matching Adam state and RNG streams are available. Each model is downloaded on demand. [Upstream assets](docs/reproduction.md#cifar-10-assets) are fetched separately.
+
+### Offline GMM inference
 
 [36 NumPy archives](models) each store eight seed-indexed students as named tensors. The 160 main snapshots cover two training budgets for the same 80 runs. Another 128 models cover the intervention. The [GMM reference](data/reference.npz) and [CIFAR-10 reference](data/cifar10_reference.npz) include evaluation noise and teacher outputs.
 
@@ -94,4 +104,4 @@ print(((estimate - teacher) ** 2).mean())
 - [GMM](src/gmm) and [CIFAR-10](src/cifar10) contain the paired trainers and diagnostics. [Configurations](configs) record the historical protocol.
 - [Results](results) include per-seed metrics for both budgets. [Paper source](paper) and [figure code](paper/plots.py) rebuild the report from the tables.
 
-CIFAR-10 student weights are produced by the training stages. The public checkout includes their metrics and sample grids. Raw images, upstream pretrained models and optimizer states stay outside Git.
+The [figure renderer](src/figures.py) reads the released arrays and per-seed results. The [CIFAR-10 preview](data/cifar10_preview.npz) stores the first 16 predictions of all ten seed-0 students, so regenerating the figures takes no GPU or external downloads.

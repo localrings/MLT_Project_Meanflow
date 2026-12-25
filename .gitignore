@@ -20,3 +20,4 @@ paper/main.pdf
 paper/*.synctex*
 .DS_Store
 !/data/cifar10_reference.npz
+!/data/cifar10_preview.npz

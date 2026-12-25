@@ -53,6 +53,43 @@ python src/run.py init ../mf-run
 
 Choose a new path outside the checkout. [The launcher](../src/run.py) copies the source, reconstructs both references on CPU, and records source digests in `snapshot.json`. It uses a workspace lock. For each training stage, supply a single GPU ordinal or UUID assigned to you. The launcher runs both logical worker partitions sequentially on that device. Use the same environment and hardware for continuation. The examples below use device 0.
 
+### Continue a published run
+
+The [training release](https://github.com/localrings/MLT_Project_Meanflow/releases/tag/training-states-v1) is separate from the Git checkout. The commands below assume that you already ran `init` once. [restore.py](../src/restore.py) verifies SHA-256 before loading with `weights_only=True`. It uses `../mf-run/assets/released` as a local cache. Use one download process per workspace.
+
+```bash
+python src/restore.py list
+python src/restore.py gmm ../mf-run EMD_data_seed0
+python src/restore.py gmm ../mf-run LMD_noise_seed4 --budget 50k
+python src/restore.py gmm ../mf-run LMD_boundary_a010_seed0 --budget intervention
+```
+
+The [GMM archive](https://github.com/localrings/MLT_Project_Meanflow/releases/download/training-states-v1/gmm-resume.zip) contains 411 CPU-readable checkpoints. The launcher supports the 288 main and intervention snapshots. It restores Adam, the data and time generators, step count and training history. The other 123 records cover the earlier pilots, ablations and smoke tests. Their model and training dictionaries are available by experiment and seed inside the archive. They use earlier sampling recipes.
+
+To continue the 10% LMD boundary intervention by 1,000 updates, then continue that branch by another 1,000, run
+
+```bash
+python src/restore.py gmm ../mf-run LMD_boundary_a010_seed0 --budget intervention --gpu 0 --extra 1000
+python src/restore.py gmm ../mf-run LMD_boundary_a010_seed0 --budget intervention --gpu 0 --extra 1000 \
+  --from-file ../mf-run/continuations/gmm-intervention-LMD_boundary_a010_seed0/11000/last.pt
+```
+
+GMM continuation uses multiples of 1,000 updates. The historical intervention holds the assignment mask fixed across arms. To select the other arm, replace `boundary` with `interior`. Other percentages use `a005`, `a020` and `a050`.
+
+For CIFAR-10, select a name shown by `list`. The release is populated incrementally. **weights** means that the complete parameter file is available. **resume** means the training state has also passed upload verification. The publication plan covers all 30 students at each 1k interval through 10k, with continuation state at the two reported budgets of 5k and 10k. A parameter file is about 247 MB and a matching state is about 495 MB. Both retain the original tensor dtypes.
+
+```bash
+# CPU download and verification. The first command only needs a weights file.
+python src/restore.py cifar10 ../mf-run EMD_data_seed0 --budget 10k --weights-only
+# Use a run marked "resume" for the following commands.
+python src/restore.py cifar10 ../mf-run EMD_data_seed0 --budget 10k
+python src/run.py fetch ../mf-run
+python src/restore.py cifar10 ../mf-run EMD_data_seed0 --budget 10k --gpu 0
+python src/restore.py cifar10 ../mf-run EMD_data_seed0 --budget 10k --gpu 0 --extra 500
+```
+
+CIFAR-10 evaluation loads the student strictly and recomputes the 128-input one-step map error. Training uses the archived Adam moments, CPU batch generator, global CPU and CUDA RNG states, and original FP32 batch schedule. Each branch writes a fresh output directory under `continuations`. A local checkpoint can be used with `--from-file` and the same original budget and name. Additional steps are counted from the loaded state. Different CUDA builds and hardware may give numerical differences. Keep the original archived file for paired comparisons.
+
 ### Gaussian mixture
 
 ```bash
@@ -78,7 +115,7 @@ This CPU stage uses the following sources. Paths in the table are relative to `.
 | [Inception weights for pytorch-fid](https://github.com/mseitzer/pytorch-fid/releases/download/fid_weights/pt_inception-2015-12-05-6726825d.pth) | `assets/torch-cache/hub/checkpoints/pt_inception-2015-12-05-6726825d.pth`, SHA-256 `6726825d0af5f729cebd5821db510b11b1cfad8faad88a03f1befd49fb9129b2` |
 | [CIFAR-10 Python archive](https://www.cs.toronto.edu/~kriz/cifar.html) | torchvision downloads and verifies the archive under `assets/data`. For manual installation place `cifar-10-python.tar.gz` there. The training split has 50,000 images. |
 
-Use each upstream resource under its own terms. The published tree excludes upstream binaries, the raw dataset, the full 5,000-image diagnostic cache and all CIFAR-10 training states. The following stages generate the missing student checkpoints, FID statistics, teacher trajectories and large caches.
+Use each upstream resource under its own terms. The source checkout excludes upstream binaries, the raw dataset and the full 5,000-image diagnostic cache. Student training states are served separately from the release. To train from scratch and generate FID statistics, teacher trajectories and large caches, follow the full sequence below.
 
 ### CIFAR-10 training and evaluation
 
@@ -124,4 +161,4 @@ pdflatex -halt-on-error main.tex
 pdflatex -halt-on-error main.tex
 ```
 
-The first command rebuilds the offline lab and the GMM comparison and diagnostic panels. The second builds the paper figures and table fragments from the public results. The typeset output is `paper/main.pdf`. The distributed [paper](report.pdf) and [slides](slides.pdf) can be read without TeX.
+The first command rebuilds the offline lab, the time geometry diagram, the GMM and CIFAR-10 comparisons and the diagnostic panels. The second builds the paper figures and table fragments from the public results. The typeset output is `paper/main.pdf`. The distributed [paper](report.pdf) and [slides](slides.pdf) can be read without TeX.

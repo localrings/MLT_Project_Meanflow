@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap, Normalize
 root=Path(__file__).resolve().parent
 def read(name):
-    directory = root.parent/'results'
+    directory = root.parents[1]/'results'
     if name in ('history_coordinate','per_seed'):
         path = directory/'gmm'/('intervention.csv' if name=='per_seed' else 'history_coordinate.csv')
     else:
@@ -194,7 +194,7 @@ with (root/'scope.tex').open('w',encoding='ascii') as out:
 # Use the same data, palettes, and statistics in the report and on the repository home page.
 if __name__ == '__main__':
     import sys
-    sys.path.insert(0, str(root.parent / 'src'))
+    sys.path.insert(0, str(root.parents[1] / 'src'))
     from figures import render_figures
 
     render_figures(root / 'figures', include_samples=False)

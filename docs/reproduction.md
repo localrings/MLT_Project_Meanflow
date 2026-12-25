@@ -1,6 +1,6 @@
 # Reproducing the experiments
 
-[Overview](../README.md) · [Report](report.pdf) · [Protocol](../configs/protocol.json) · [Asset manifest](../configs/assets.json)
+[Overview](../README.md) · [Report](../report/main.pdf) · [Protocol](../configs/protocol.json) · [Asset manifest](../configs/assets.json)
 
 ## 1. Replay the published results on CPU
 
@@ -10,10 +10,12 @@ Run the commands from the repository root. The offline replay needs Python 3.10 
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install numpy==1.26.4
-python src/verify.py --all
+python src/verify.py --all --followup
 ```
 
 On Windows, activate with `.venv\Scripts\Activate.ps1`. [verify.py](../src/verify.py) checks every entry in [SHA256SUMS](../SHA256SUMS), runs the GMM networks on identical inputs, and compares each coordinate MSE to the archived value with absolute tolerance 2e-6 and relative tolerance 2e-5. Expect 288 models, endpoint reversals of 8/8 at both GMM budgets and 3/3 on CIFAR-10, and improvements in 8/8 EMD and 5/8 LMD pairs at 10% replacement. The CIFAR-10 portion summarizes CSVs. Fresh image generation requires the student training stages below.
+
+For Figure 3, the verifier reads the two archived GMM grids and compares errors within each target, objective and seed. At each budget, the predicted path wins 48/48 perpendicular comparisons and 47/48 six-way comparisons. The relocation weights are not included.
 
 ### Working with individual checkpoints
 
@@ -149,17 +151,17 @@ The report multiplies some MSE values by 1,000 for display. The CSVs retain the 
 
 ## 4. Build the final report
 
-The [final report](report.pdf) uses the LaTeX source, figures, and table fragments in [paper/final](../paper/final). With a TeX distribution providing pdfLaTeX and BibTeX, run these commands from the repository root.
+The [final report](../report/main.pdf) uses the LaTeX source, figures, and table fragments in [report](../report). With a TeX distribution providing pdfLaTeX and BibTeX, run these commands from the repository root.
 
 ```bash
-cd paper/final
+cd report
 pdflatex -interaction=nonstopmode -halt-on-error main.tex
 bibtex main
 pdflatex -interaction=nonstopmode -halt-on-error main.tex
 pdflatex -interaction=nonstopmode -halt-on-error main.tex
 ```
 
-The compiled file is `paper/final/main.pdf`.
+The compiled file is `report/main.pdf`.
 
 ## 5. Regenerate the companion figures and lab
 
@@ -168,9 +170,9 @@ From the repository root, with NumPy and Matplotlib installed:
 ```bash
 python src/verify.py --all --followup
 python src/render.py
-python paper/plots.py
+python archive/paper/plots.py
 ```
 
-The verification command replays the archived GMM weights and checks the follow-up result tables. The rendering commands build the companion graphics and offline lab under `docs/` and the earlier manuscript's figures and table fragments under `paper/`. The final report uses the included assets under `paper/final/`.
+The verification command replays the archived GMM weights and checks the follow-up result tables. The rendering commands build the companion graphics and offline lab under `docs/` and the earlier manuscript's figures and table fragments under `archive/paper/`. The final report uses the included assets under `report/`.
 
 The [experiment index](../results/README.md) describes the evaluation sample counts and links to the result snapshots.

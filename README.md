@@ -2,32 +2,53 @@
 
 *Eulerian and Lagrangian Error Propagation*
 
-[Final report](docs/report.pdf) · [LaTeX source](paper/final/main.tex) · [Experiment results](results/README.md) · [Reproduction](docs/reproduction.md)
+[Report (PDF)](report/main.pdf) · [LaTeX source](report/main.tex) · [Results (CSVs)](results/README.md) · [Reproduction guide](docs/reproduction.md)
 
-Flow map distillation learns to transport a state across a time interval. For a target map from time $b$ back to time $a$, Eulerian map distillation (EMD) controls error through residuals on intervals with destination $a$. Lagrangian map distillation (LMD) uses intervals with source $b$. We hold the interval-duration distribution fixed and vary interval location to test how these two objectives respond to different sampling distributions.
+**Which training intervals matter most for a map from time $b$ back to $a$?** The two distillation objectives control map error along orthogonal paths. Eulerian map distillation (EMD) holds the destination fixed at $r=a$, while Lagrangian map distillation (LMD) holds the source fixed at $t=b$.
 
-## Moving the target map
+<p align="center">
+  <img src="docs/final-relocation.png" width="640" alt="Three target intervals shift across the time triangle. The lowest errors follow the matching destination for EMD and the matching source for LMD.">
+</p>
 
-![Three interior target maps and their candidate paths above the EMD and LMD error heatmaps](docs/final-relocation.png)
+**Figure 3.** As the target moves, the preferred training path moves with it. On a Gaussian mixture (GMM), the predicted path ranked first among six candidates in **47 of 48** comparisons at each training budget.
 
-[Figure 3 · Interior target relocation](paper/final/figures/fig3_relocation.pdf) · [Per-seed results at 10k updates](results/rerun-2026-12-25/A_grid.csv) · [Per-seed results at 50k updates](results/rerun-2026-12-25/A50_grid.csv)
+## Key findings
 
-On a Gaussian mixture, we train along six candidate paths and evaluate each model on three interior target maps of equal duration. For the map from $0.8$ to $0.2$, EMD favors shorter training intervals ending at $0.2$, while LMD favors intervals starting at $0.8$. When the target moves, the preferred path moves with it. Across three targets, two objectives and eight seeds, the predicted path beats its perpendicular counterpart in all 48 comparisons and ranks first among six candidates in 47. Both counts hold at 10,000 and 50,000 training updates.
+- **One step.** With the same distribution of interval lengths, EMD favored Data ($r=0$) and LMD favored Noise ($t=1$) on both GMM and CIFAR-10. The preference also reversed between mirrored Beta samplers.
+- **Interior targets.** Across three equal-length intervals, two objectives and eight seeds, the predicted path beat its perpendicular counterpart in **48/48** comparisons at both 10k and 50k updates.
+- **Multiple steps.** On CIFAR-10 at 10k updates, EMD achieved its lowest map error with Data at one step, Beta-left at two and Uniform at four and eight. LMD favored Noise throughout. Switching from Data to Noise also reversed the one-step FID-5K ranking of EMD and LMD.
 
-## From one step to several
+## Report and data
 
-For one-step generation, EMD favors the Data boundary and LMD favors the Noise boundary on both the Gaussian mixture and CIFAR-10. On CIFAR-10, the lowest EMD map error among the tested samplers comes from Data at one step, Beta-left at two steps, and Uniform at four and eight steps. Noise gives the lowest LMD map error at every tested step count. Changing the sampler also reverses the one-step FID ranking of the two objectives. [One-step comparison](docs/sampling_comparison.png) · [Inference step count and FID](docs/inference_budget.png)
+| Report | Files |
+| --- | --- |
+| Figure 1 · Characteristic paths | [Geometry](report/figures/fig1_geometry.pdf) · [Theory](report/theory.tex) |
+| Figure 2 & Table 1 · One-step error | [GMM](results/gmm/history_coordinate.csv) · [CIFAR-10](results/cifar10/10k/nfe_per_seed.csv) |
+| Figure 3 · Interior targets | [10k](results/rerun-2026-12-25/A_grid.csv) · [50k](results/rerun-2026-12-25/A50_grid.csv) |
+| Figures 4–5 & Table 2 · CIFAR-10 | [Interval grid](results/cifar10/10k/grid_per_seed.csv) · [Multi-step error and FID](results/cifar10/10k/nfe_per_seed.csv) |
+| Appendix C · LMD feedback and robustness | [Figure 6 decomposition](results/rerun-2026-12-25/C_terms.csv) · [Robustness checks](results/rerun-2026-12-25/robustness.csv) |
 
-A fixed inference schedule gives a starting point for sampler design. Identify each map queried by the schedule, then consider how to allocate training samples along its characteristic path. The interior experiment tests the single-map prediction. How to weight the paths for their joint use in a multistep composition remains open.
+## Quick start
 
-## Explore and reproduce
-
-- [Experiment results](results/README.md) maps the report figures to per-seed data and links to the supporting experiments.
-- [Offline lab](docs/lab.html) compares trained students on shared inputs. Download the HTML file and open it in a browser.
-- [Reproduction guide](docs/reproduction.md) covers CPU verification, training, checkpoint restoration, and building the final report. The [checkpoint release](https://github.com/localrings/MLT_Project_Meanflow/releases/tag/training-states-v1) contains the available training states.
-
-With Python and NumPy installed, run this command from the repository root to replay the archived GMM weights and check the follow-up result tables.
+With Python 3.10 or 3.11, replay 288 GMM checkpoints on CPU and verify the Figure 3 counts from the archived CSVs.
 
 ```bash
+python -m pip install numpy==1.26.4
 python src/verify.py --all --followup
 ```
+
+[GPU training](docs/reproduction.md#2-set-up-training-on-linux) · [Checkpoints](https://github.com/localrings/MLT_Project_Meanflow/releases/tag/training-states-v1) · [Offline lab](docs/lab.html)
+
+<details>
+<summary>Build the report with pdfLaTeX and BibTeX</summary>
+
+```bash
+cd report
+pdflatex main.tex && bibtex main && pdflatex main.tex && pdflatex main.tex
+```
+
+The build writes `report/main.pdf`. The [earlier manuscript](archive/paper/) is archived separately.
+
+</details>
+
+[Rui Li](https://github.com/localrings) · [Citation](CITATION.cff)

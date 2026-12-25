@@ -127,6 +127,18 @@ def check_followup():
             raise ValueError(f'Follow-up checksum mismatch: {name}')
     for step in (10000, 50000):
         table = relocation(step)
+        # Figure 3 counts each target separately before averaging over targets.
+        paired = best = 0
+        for objective, matched, other in [('EMD', 'R', 'T'), ('LMD', 'T', 'R')]:
+            for target in range(1, 4):
+                path = f'{matched}{target}'
+                errors = table[objective, target, path]
+                paired += np.count_nonzero(errors < table[objective, target, f'{other}{target}'])
+                rivals = [v for (obj, t, p), v in table.items()
+                          if obj == objective and t == target and p != path]
+                best += np.count_nonzero(errors < np.min(rivals, axis=0))
+        print(f'Figure 3 ({step} updates): {paired}/48 vs perpendicular, {best}/48 best of six')
+        np.testing.assert_equal((paired, best), (48, 47))
         contrasts = {i: np.mean([table[i,t,f'T{t}'] - table[i,t,f'R{t}']
                                for t in range(1, 4)], axis=0) for i in OBJECTIVES}
         saved = rows(f"{FOLLOWUP}/{'A' if step == 10000 else 'A50'}_contrasts.csv")

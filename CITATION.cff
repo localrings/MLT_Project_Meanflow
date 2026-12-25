@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "Please cite the report if you use these results."
+title: "Objective-Aligned Time Sampling for Flow Map Distillation: Eulerian and Lagrangian Error Propagation"
+authors:
+  - family-names: Li
+    given-names: Rui
+repository-code: "https://github.com/localrings/MLT_Project_Meanflow"
+preferred-citation:
+  type: report
+  title: "Objective-Aligned Time Sampling for Flow Map Distillation: Eulerian and Lagrangian Error Propagation"
+  authors:
+    - family-names: Li
+      given-names: Rui
+  year: 2026
+  url: "https://github.com/localrings/MLT_Project_Meanflow/blob/main/report/main.pdf"

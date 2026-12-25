@@ -11,22 +11,21 @@ __pycache__/
 !/data/reference.npz
 /runs/
 /assets/
-paper/main.aux
-paper/main.bbl
-paper/main.blg
-paper/main.log
-paper/main.out
-paper/main.pdf
-paper/*.synctex*
+/archive/paper/main.aux
+/archive/paper/main.bbl
+/archive/paper/main.blg
+/archive/paper/main.log
+/archive/paper/main.out
+/archive/paper/main.pdf
+/archive/paper/*.synctex*
 .DS_Store
 !/data/cifar10_reference.npz
 !/data/cifar10_preview.npz
 
 # Local builds of the final report
-/paper/final/main.aux
-/paper/final/main.bbl
-/paper/final/main.blg
-/paper/final/main.log
-/paper/final/main.out
-/paper/final/main.pdf
-/paper/final/*.synctex*
+/report/main.aux
+/report/main.bbl
+/report/main.blg
+/report/main.log
+/report/main.out
+/report/*.synctex*

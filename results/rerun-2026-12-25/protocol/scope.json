@@ -1,0 +1,74 @@
+{
+  "new_cifar": {
+    "E_target": [
+      0,
+      1,
+      2
+    ],
+    "E_uniform": [
+      0,
+      1,
+      2
+    ],
+    "F1": [
+      0
+    ],
+    "G_target": [
+      0,
+      1,
+      2
+    ],
+    "G_uniform": [
+      0,
+      1,
+      2
+    ]
+  },
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "updates": 5000,
+  "excluded": [
+    "F1 seeds 1 and 2",
+    "F2",
+    "F3",
+    "10000-update extensions"
+  ],
+  "diagnostics": [
+    "I4",
+    "I5"
+  ],
+  "historical_cifar_steps": 10000,
+  "resume": "only5k.sh for sequential recovery with job locks after legacy workers exit. Live extras via src/extra.py seed, env.sh, bind_gpu, PYTHONPATH=$PWD/.fast:$PWD/src.",
+  "gpu_plan": {
+    "2": "E_target",
+    "3": "E_uniform",
+    "4": "F1 seed 0 + G_uniform seeds 0,1,2 concurrently",
+    "5": "G_target"
+  },
+  "parallel": {
+    "2": [
+      "E_target 0",
+      "E_target 1",
+      "E_target 2"
+    ],
+    "3": [
+      "E_uniform 0",
+      "E_uniform 1",
+      "E_uniform 2"
+    ],
+    "4": [
+      "F1 0",
+      "G_uniform 0",
+      "G_uniform 1",
+      "G_uniform 2"
+    ],
+    "5": [
+      "G_target 0",
+      "G_target 1",
+      "G_target 2"
+    ]
+  }
+}

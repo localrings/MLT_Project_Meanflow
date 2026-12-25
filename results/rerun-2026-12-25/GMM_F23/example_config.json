@@ -1,0 +1,15 @@
+{
+  "arm": "F2",
+  "seed": 0,
+  "sampler": "beta_left",
+  "alpha": 0.1,
+  "batch": 1024,
+  "steps": 10000,
+  "identity": "EMD",
+  "torch": "2.8.0+cu128",
+  "device": "cpu",
+  "code": "004eb9b31a44a6a64fe73fb610a91a2a91b7444fd0b046a728cd7e610d4b52cd",
+  "ref": "600fd31cedcaeaf5ef8785db49ad85d1aa345ba5b8bb280225fc3494040717c2",
+  "toy": "d98f0d23b3fdba7f63d5ebfae2d2579468c8d4d18b65ea3c843e075a183ae07a",
+  "residual": "75d4e7a3ee8092406afdd7ce104394604bc83984bad8052eb3d1df008e492fc5"
+}

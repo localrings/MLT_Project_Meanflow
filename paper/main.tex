@@ -1,0 +1,178 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% This template was prepared for the lecture \textbf{Machine Learning Theory} by Angelica Aviles-Rivero.
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\documentclass[12pt]{article}
+\usepackage[a4paper, margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{titlesec}
+\usepackage{xcolor}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amsthm,newtxtext,newtxmath}
+\usepackage{booktabs,caption,microtype,placeins}
+
+\definecolor{thu}{rgb}{0.29,0.0,0.51}
+\definecolor{mlt-blue}{rgb}{0.10,0.30,0.45}
+\usepackage[breaklinks,colorlinks,citecolor=mlt-blue,linkcolor=black,urlcolor=mlt-blue]{hyperref}
+\hypersetup{pdftitle={Boundary Sampling in One-Step Flow Map Distillation},pdfauthor={localrings},pdfsubject={Machine Learning Theory, Fall 2026}}
+\captionsetup{font=small,labelfont=bf,labelsep=period,skip=6pt,justification=justified,singlelinecheck=false}
+\titleformat{\section}{\large\bfseries}{\thesection}{.75em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{.75em}{}
+\titlespacing*{\section}{0pt}{14pt plus 3pt minus 2pt}{6pt}
+\titlespacing*{\subsection}{0pt}{10pt plus 2pt minus 2pt}{4pt}
+\setlength{\parindent}{1.25em}
+\setlength{\parskip}{0pt plus .5pt}
+\setlength{\intextsep}{13pt plus 3pt minus 2pt}
+\setlength{\textfloatsep}{15pt plus 3pt minus 2pt}
+\renewcommand{\arraystretch}{1.17}
+\renewcommand{\topfraction}{.87}
+\renewcommand{\bottomfraction}{.70}
+\renewcommand{\textfraction}{.12}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Ph}{\widehat{\Phi}}
+\newcommand{\RE}{R_{\mathrm E}}
+\newcommand{\RL}{R_{\mathrm L}}
+\newcommand{\en}[1]{\lVert #1\rVert_d^2}
+\newcommand{\fig}[4]{\begin{figure}[!htb]\centering\includegraphics[width=#2\linewidth]{figures/#1.pdf}\caption{#3}\label{#4}\end{figure}}
+\makeatletter\let\tableinput\@@input\makeatother
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+\newcommand{\BE}{B_{\mathrm E}}
+\newcommand{\BL}{B_{\mathrm L}}
+\newcommand{\normd}[1]{\lVert #1\rVert_d}
+\raggedbottom
+\setlength{\abovedisplayskip}{9pt plus 2pt minus 2pt}
+\setlength{\belowdisplayskip}{9pt plus 2pt minus 2pt}
+\setlength{\emergencystretch}{1em}
+\begin{document}
+\begin{titlepage}
+\noindent{\large\color{mlt-blue}\sffamily MACHINE LEARNING THEORY \hfill FALL 2026}\par
+\vspace{0.35cm}\hrule
+\vspace{2.2cm}
+{\Huge\bfseries Boundary Sampling in\\[5pt] One-Step Flow Map Distillation\par}
+\vspace{.6cm}
+{\Large\color{mlt-blue} Eulerian and Lagrangian Error Propagation\par}
+\vspace{2.3cm}
+{\centering\includegraphics[width=.99\linewidth]{figures/geometry.pdf}\par}
+\vfill
+\noindent{\large\bfseries localrings}\par
+\vspace{.2cm}\noindent\href{https://github.com/localrings/MLT_Project_Meanflow}{github.com/localrings/MLT\_Project\_Meanflow}
+\end{titlepage}
+
+
+
+\begin{abstract}
+Eulerian and Lagrangian distillation characterise the same flow map, but their one-step errors depend on residuals along different boundaries of the time domain. We vary the location of training intervals while keeping the duration distribution fixed. Eulerian distillation favours intervals ending at data, whereas Lagrangian distillation favours intervals starting at noise. This reversal holds for all eight paired seeds on a Gaussian mixture and all three on CIFAR-10. On the mixture, reallocating 10\% of nonzero-duration intervals from the noise boundary to the data boundary reduces Eulerian mean squared error by 45.8\% relative to uniform reallocation. For Lagrangian distillation, the 95\% confidence interval for the corresponding difference includes zero. On CIFAR-10, sampling the data boundary directly gives lower one-step Eulerian error, while sampling from a continuous distribution concentrated near that boundary gives lower two-step error.
+\end{abstract}
+
+\section{Introduction}
+Flow map distillation trains a student network to approximate the transport induced by a teacher velocity field. For one-step generation, the student must reproduce the full trajectory's displacement in a single evaluation, yet much of its supervision comes from shorter intervals. A shorter interval can share the source or the destination of the full map. The relative value of these choices depends on how the objective propagates errors across intervals.
+
+MeanFlow~\cite[Table~1a,d]{meanflow} represents displacement through an average velocity and reports sensitivity to the distribution of the two times defining an interval. It draws the times independently and then orders them, so varying their distribution generally changes both duration and location. Flow map matching~\cite{boffi} provides two differential identities for the same transport. The Eulerian identity varies the source time at a fixed destination, whereas the Lagrangian identity varies the destination time at a fixed source.
+
+We isolate the effect of interval location by fixing the duration distribution and using the same parameterisation for both objectives. We show that the error of the full map depends on residuals along different boundaries of the time domain. Even a continuous sampling distribution with full support can leave this error uncontrolled. A paired intervention on a Gaussian mixture separates the gain from targeting the predicted boundary from the gain due to broader coverage. On CIFAR-10, we examine whether the same preference holds for intermediate maps and their compositions.
+
+\section{Flow map distillation}
+\label{sec:setup}
+Let $X\sim p_{\rm data}$ in $\R^d$ and $\epsilon\sim\mathcal N(0,I_d)$ be independent. The linear interpolant $Z_t=(1-t)X+t\epsilon$ used in flow matching~\cite{fm,rf} induces the marginal velocity
+\begin{equation}
+  v^*(z,t)=\E[\epsilon-X\mid Z_t=z].
+  \label{eq:velocity}
+\end{equation}
+For any smooth compactly supported $f$, conditioning on $Z_t$ yields
+$\frac{d}{dt}\E f(Z_t)=\E[\nabla f(Z_t)\cdot v^*(Z_t,t)]$.
+If this continuity equation admits a unique solution, the ordinary differential equation (ODE) driven by $v^*$ reproduces the marginals of $Z_t$, although individual paths can differ.
+
+Let $v$ denote the fixed teacher field, either $v^*$ or a pretrained approximation. Its flow map $\Phi_{r,t}$ sends a source state $z_t$ to the destination $z_r$ along $\dot z_\tau=v(z_\tau,\tau)$, where $0\le r\le t\le1$. Integrating backwards over a duration $\Delta=t-r>0$ yields
+\begin{equation}
+ \Phi_{r,t}(z_t)=z_t-\Delta u^*(z_t,r,t),\qquad
+ u^*(z_t,r,t)=\frac{1}{\Delta}\int_r^t v(z_\tau,\tau)\,d\tau .
+ \label{eq:average}
+\end{equation}
+Following Geng et al.~\cite{meanflow}, we parameterise the student by an average velocity $u_\theta$,
+\begin{equation}
+ \Ph_{r,t}(z)=z-\Delta u_\theta(z,r,t).
+ \label{eq:map}
+\end{equation}
+The map is the identity on the diagonal $r=t$. Generation runs from noise at $t=1$ to data at $r=0$, giving $\Ph_{0,1}(\epsilon)=\epsilon-u_\theta(\epsilon,0,1)$.
+
+\subsection{Differential objectives}
+For a fixed destination $r$, the quantity $\Phi_{r,t}(z_t)=z_r$ is constant as the source moves along a teacher trajectory. Differentiation gives $D_v\Phi_{r,t}=0$ with $D_v=\partial_t+v(z,t)\cdot\nabla_z$. For a fixed source $(z,t)$, differentiating with respect to the destination time gives $\partial_r\Phi_{r,t}(z)=v(\Phi_{r,t}(z),r)$. Substituting~\eqref{eq:map} into these identities gives the Eulerian (EMD) and Lagrangian (LMD) map distillation residuals~\cite{boffi}. With $u=u_\theta(z,r,t)$, we obtain
+\begin{align}
+ \RE(z,r,t)&=-D_v\Ph_{r,t}(z)
+              =u+\Delta D_vu-v(z,t),\label{eq:euler}\\
+ \RL(z,r,t)&=\partial_r\Ph_{r,t}(z)-v(\Ph_{r,t}(z),r)
+              =u-\Delta\partial_r u-v(\Ph_{r,t}(z),r).\label{eq:lag}
+\end{align}
+In~\eqref{eq:euler} the teacher is evaluated at the input. In~\eqref{eq:lag} an error in the predicted destination also changes the teacher velocity.
+
+\subsection{Interval location}
+At fixed duration $\Delta$, the admissible destinations form the interval $[0,1-\Delta]$. A normalised location $s\in[0,1]$ therefore specifies the time pair through
+\begin{equation}
+ r=(1-\Delta)s,\qquad t=r+\Delta .
+ \label{eq:location}
+\end{equation}
+The choices $s=0$ and $s=1$ give the boundaries $r=0$ (\emph{Data}) and $t=1$ (\emph{Noise}), respectively. For every duration, the two resulting time pairs are equidistant from $(0,1)$ in the $(r,t)$ plane (Figure~\ref{fig:geometry}).
+
+\fig{geometry}{.91}{Time pairs $(r,t)$ with destination $r$ on the horizontal axis and source $t$ on the vertical axis. The dashed segment fixes $\Delta=0.4$. The arrows trace the Eulerian and Lagrangian paths from the identity map on the diagonal to the one-step map at $(0,1)$.}{fig:geometry}
+
+For each objective $I\in\{\mathrm E,\mathrm L\}$ we minimise $J_I=\E\en{R_I(Z_t,r,t)}$, where $\en{a}=d^{-1}\sum_{j=1}^d a_j^2$. With probability $1/2$, we sample $r=t\sim U(0,1)$. Both residuals then equal $u_\theta(Z_t,t,t)-v(Z_t,t)$. Otherwise, we sample $\Delta\sim U(0,1)$ independently of $s$.
+
+\section{Boundary control of one-step error}
+\label{sec:theory}
+Our primary metric is the per-coordinate mean squared error (MSE) under a common noise input,
+\begin{equation}
+ M=\E\en{\Ph_{0,1}(z_1)-z_0},\qquad
+ z_1\sim\mathcal N(0,I_d),\quad z_t=\Phi_{t,1}(z_1).
+ \label{eq:mse}
+\end{equation}
+Boffi et al.~\cite[Propositions 3.9--3.10]{boffi} use this coupling to bound the Wasserstein distance between output distributions. The paired map error can be positive even when the distributions coincide. In our time convention their proof~\cite[Eqs.~(B.11) and (B.18)]{boffi} involves two boundary energies
+\[
+ \BE=\int_0^1\E\en{\RE(z_t,0,t)}\,dt,\qquad
+ \BL=\int_0^1\E\en{\RL(z_1,r,1)}\,dr .
+\]
+The Eulerian integral follows teacher trajectories along the data boundary. The Lagrangian integral fixes the source at $t=1$ on the noise boundary.
+
+\begin{proposition}[Endpoint error]\label{prop:bound}
+Assume that $u_\theta$ is continuously differentiable, $v$ is continuous and uniformly $L$-Lipschitz in space, and both boundary energies are finite. Then
+\begin{align}
+ \Ph_{0,1}(z_1)-z_0&=-\int_0^1\RE(z_t,0,t)\,dt,\label{eq:signed}\\
+ \normd{\Ph_{0,1}(z_1)-z_0}&\le\int_0^1 e^{Lr}\normd{\RL(z_1,r,1)}\,dr .
+ \label{eq:stability}
+\end{align}
+Consequently $M\le C_I B_I$, where $C_{\rm E}=1$ and $C_{\rm L}=\int_0^1 e^{2Lr}\,dr$.
+\end{proposition}
+\begin{proof}
+By~\eqref{eq:euler}, $\frac{d}{dt}\Ph_{0,t}(z_t)=-\RE(z_t,0,t)$. Integrating from $\Ph_{0,0}(z_0)=z_0$ yields~\eqref{eq:signed}. For LMD, set $e(r)=\Ph_{r,1}(z_1)-z_r$. Subtraction of the teacher dynamics from~\eqref{eq:lag} gives
+\[
+ e'(r)=v(z_r+e(r),r)-v(z_r,r)+\RL(z_1,r,1),\qquad e(1)=0.
+\]
+The Lipschitz condition implies
+\[
+ \normd{e(r)}\le\int_r^1\left(L\normd{e(s)}+\normd{\RL(z_1,s,1)}\right)ds .
+\]
+Backward Gr\"onwall gives~\eqref{eq:stability} at $r=0$. The bounds on $M$ follow by Cauchy--Schwarz in time and expectation over $z_1$.
+\end{proof}
+
+The \emph{matched boundary} is the edge along which the residual controls $M$, namely $r=0$ for EMD and $t=1$ for LMD. The derivative is tangent to this edge, and the diagonal condition fixes the initial map. On the opposite edge a change in the map can be offset by its normal derivative without altering the sampled residuals (Proposition~\ref{prop:null}).
+
+If the matched edge receives a fraction $\alpha>0$ of off-diagonal draws, uniform duration makes the free time coordinate uniform. When training and teacher states have the same marginals there, the edge contributes $\alpha B_I/2$ to $J_I$, giving
+\begin{equation}
+ M\le C_I B_I\le \frac{2C_I}{\alpha}J_I .
+ \label{eq:coverage}
+\end{equation}
+Even with full support, a continuous sampler assigns no mass to the boundary. A perturbation in a shrinking boundary strip allows $J_I\to0$ at fixed $M>0$ because the residual operator differentiates along the strip and leaves its transverse cutoff unchanged (Proposition~\ref{prop:layer}). Uniform regularity in $s$ restores a bound in terms of near-boundary probability and the discrepancy between training and teacher states (Corollary~\ref{cor:mass}).
+
+These estimates favour direct supervision of the matched boundary, but they do not rank trained models. Changing the sampler also changes the fitted loss $J_I$.
+
+\input{experiments}
+\clearpage
+\appendix
+\input{appendix}
+\clearpage
+\bibliographystyle{plain}
+\bibliography{reference}
+\end{document}

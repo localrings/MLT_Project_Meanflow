@@ -1,0 +1,12 @@
+# Python 3.10, install a matching torch / torchvision wheel pair first.
+numpy==1.26.4
+scipy==1.12.0
+matplotlib==3.8.3
+pandas==2.2.1
+pillow==10.2.0
+PyYAML==6.0.1
+tqdm==4.66.2
+# CIFAR configuration and Inception feature extraction.
+absl-py==2.3.1
+ml-collections==1.1.0
+pytorch-fid==0.3.0

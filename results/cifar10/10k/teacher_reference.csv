@@ -1,0 +1,2 @@
+teacher_fid5k,samples,solver,steps,refined_steps,solver_audit_n,coarse_refined_mse,grid_vs_old128_mse,grid_samples
+7.533581027627463,5000,RK4,64,128,16,6.836893648680194e-07,7.452581536135135e-07,256

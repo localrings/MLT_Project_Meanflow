@@ -1,0 +1,131 @@
+\section{Sampling support and endpoint error}
+\subsection{Ambiguity on the opposite boundary}\label{app:null}
+\begin{proposition}[Restricted support]\label{prop:null}
+For smooth $v$, the restriction of $\RE$ to $\{r=t\}\cup\{t=1\}$ does not determine $\Ph_{0,1}$ in the class of smooth average velocities. The same holds for $\RL$ restricted to $\{r=t\}\cup\{r=0\}$.
+\end{proposition}
+\begin{proof}
+\emph{Eulerian case.} Add $h(r,t)=(t-r)(1-r)(3-r-2t)c$ to $u_\theta$ for any constant vector $c\ne0$. The perturbation vanishes on the diagonal. At $t=1$ it satisfies $h+(1-r)\partial_t h=0$, so~\eqref{eq:euler} is unchanged. Yet $h(0,1)=c$ shifts the one-step output by $-c$.
+
+\emph{Lagrangian case.} For fixed $z$, write $F(r,t)=\Ph_{r,t}(z)$. Choose a smooth vector function $a$ vanishing for $t\le1/2$ with $a(1)=c\ne0$. For $t>0$ define
+\begin{align*}
+ b(z,t)&=v(F(0,t)+a(t),0)-v(F(0,t),0)+2a(t)/t,\\
+ H(z,r,t)&=(1-r/t)^2\big[a(t)+r b(z,t)\big].
+\end{align*}
+Replacing $F$ by $F+H$ changes the average velocity by $-H/(t-r)$. This perturbation extends smoothly to zero on the diagonal since $H$ vanishes quadratically there and is identically zero near $t=0$. At $r=0$, $H=a(t)$ and $\partial_r H=b-2a/t$. The latter equals $v(F+a,0)-v(F,0)$, so the two changes cancel in $\partial_r F-v(F,r)$. Both restrictions of the residual are preserved, while the target changes by $H(z,0,1)=c$.
+\end{proof}
+
+\subsection{Continuous sampling at finite loss}\label{app:continuous}
+Under a sampling distribution with full support, a continuous conditional mean squared residual with zero average vanishes everywhere, including the boundary. This does not imply stability along a sequence of students.
+
+\begin{proposition}[Concentration near a boundary]\label{prop:layer}
+Suppose $v$ is smooth and uniformly Lipschitz in space. If the distribution of $s$ has no atom at the matched endpoint, there exist smooth students with $J_I\to0$ and $M=\en{c}$ for any fixed vector $c\ne0$.
+\end{proposition}
+\begin{proof}
+Let $\psi$ be smooth, supported in $(-1,1)$, with $\psi(0)=1$ and $|\psi|\le1$. Starting from the exact average velocity in~\eqref{eq:average}, add
+\[
+ h_\eta=\Delta\psi(a/\eta)c,\qquad
+ a=\begin{cases}r &\text{for EMD},\\ 1-t &\text{for LMD}.\end{cases}
+\]
+The diagonal velocity is unchanged and the endpoint map shifts by $-c$. The residual differentiates tangentially to the matched boundary, so the derivative never acts on the cutoff. For EMD the residual is $2h_\eta$. For LMD it is
+\[
+  2h_\eta+v(\Phi_{r,t}(z),r)-v(\Phi_{r,t}(z)-\Delta h_\eta,r).
+\]
+Both residual norms are bounded by $(2+L)\normd{c}\,\mathbf{1}_{\{a<\eta\}}$. Off the diagonal, $a$ equals $(1-\Delta)s$ or $(1-\Delta)(1-s)$ and is positive almost surely. Hence $\Pr(a<\eta)\to0$ as $\eta\downarrow0$, proving the claim.
+\end{proof}
+
+The translation by $-c$ also gives $W_2^2=d\en{c}$, since it attains the lower bound given by the squared distance between the means.
+
+\clearpage
+\subsection{A sufficient regularity condition}
+The counterexample concentrates error in progressively thinner boundary strips. Uniform regularity in $s$ rules out this construction. Write $s_{\rm E}=0$, $s_{\rm L}=1$ and define the training residual at a fixed location by
+\[
+ g_I(s)^2=\int_0^1 \E\en{R_I(Z_t,r,t)}\,d\Delta ,
+ \qquad (r,t)=\big((1-\Delta)s,(1-\Delta)s+\Delta\big).
+\]
+Let $p_I(h)=\Pr(|s-s_I|\le h)$ and $\tau_I=|\sqrt{B_I}-g_I(s_I)|$. The term $\tau_I$ measures the discrepancy in root mean squared residual between interpolated and teacher states on the matched boundary.
+
+\begin{corollary}[Control by near-boundary mass]\label{cor:mass}
+Assume the hypotheses of Proposition~\ref{prop:bound} and $|g_I(s)-g_I(s_I)|\le K|s-s_I|^\gamma$ with $0<\gamma\le1$. For any $h\in(0,1]$ with $p_I(h)>0$,
+\begin{equation}
+ \sqrt M\le\sqrt{C_I}\left(\sqrt{\frac{2J_I}{p_I(h)}}+Kh^\gamma+\tau_I\right).
+ \label{eq:strip}
+\end{equation}
+\end{corollary}
+\begin{proof}
+Average $g_I(s_I)\le g_I(s)+Kh^\gamma$ conditional on $|s-s_I|\le h$. The conditional mean of $g_I$ is at most its conditional root mean square, bounded by $\sqrt{2J_I/p_I(h)}$ because $\E_s g_I(s)^2\le2J_I$. Apply Proposition~\ref{prop:bound} with $\sqrt{B_I}\le g_I(s_I)+\tau_I$.
+\end{proof}
+
+If $\tau_I=0$ and $p_I(h)\ge b h^\kappa$ for small $h$, choosing $h=J_I^{1/(2\gamma+\kappa)}$ gives $M=O(J_I^{2\gamma/(2\gamma+\kappa)})$ as $J_I\to0$ for fixed $b,K>0$. For example, near $s=0$ the distributions $\mathrm{Beta}(1,5)$ and $\mathrm{Beta}(5,1)$ assign masses $1-(1-h)^5$ and $h^5$. With $\gamma=1$ the resulting upper bounds scale as $J_{\rm E}^{2/3}$ and $J_{\rm E}^{2/7}$, respectively. The roles reverse near $s=1$. These exponents relate error to loss. They give no rate in training steps. Both $K$ and the achieved loss can depend on the sampler.
+
+\section{Residual diagnostics}\label{app:checks}
+\textbf{Eulerian identity.} We evaluated~\eqref{eq:signed} on 16 fixed teacher paths for each of the 15 CIFAR-10 EMD models. Writing $Q_m$ for the trapezoidal approximation of the signed integral and $e$ for the stacked vector of measured endpoint errors, we computed $\|Q_m-e\|_2/\|e\|_2$. The discrepancy ranged from 2.38\% to 30.20\% with 40 trapezoidal subintervals and from 0.026\% to 0.075\% with 640. The quadrature results confirm the signed identity numerically on the sampled trajectories.
+
+\textbf{Lagrangian feedback.} At 10\% replacement on the GMM, two large paired MSE reductions of 0.226 and 0.200 contribute heavily to the mean. The median paired difference is $-0.0225$. Integrating the dynamics in Proposition~\ref{prop:bound} gives $e(0)=U+V$, where
+\[
+ U=-\int_0^1\RL(z_1,r,1)\,dr,\qquad
+ V=-\int_0^1\big[v(z_r+e(r),r)-v(z_r,r)\big]\,dr .
+\]
+The mean $\E\en{U}$ on 256 paths fell from 0.0512 under Uniform replacement to 0.0279 under matched replacement, with reductions in all eight pairs. Endpoint error on 4,096 inputs fell in five pairs. Evaluating both terms on identical inputs would give the change $\en{U+V}-\en{U}=\en{V}+2U^\top V/d$ for each trajectory. Its sign distinguishes amplification from cancellation along that trajectory. The current measurements do not determine this sign.
+
+\clearpage
+\section{Training and evaluation protocol}\label{app:protocol}
+\subsection{Models and optimisation}
+\textbf{Gaussian mixture.} The two-dimensional Gaussian mixture model (GMM) consists of eight equally weighted isotropic components with standard deviation $0.15$, centred at equally spaced points on a circle of radius 2. We evaluate~\eqref{eq:velocity} analytically by Gaussian conditioning and posterior averaging over components. The student is a multilayer perceptron with three hidden layers of width 128 and SiLU activations. We train eight paired seeds with batch size 1,024 and learning rate $3\times10^{-4}$.
+
+\textbf{CIFAR-10.} We use the exponential moving average weights of a first-stage Rectified Flow model~\cite{rf} trained on CIFAR-10~\cite{cifar}. Each student inherits the teacher weights and adds a zero-initialised projection of $(\Delta,\Delta^2,\sin\pi\Delta,\sin2\pi\Delta)$ to the time embedding. We train three paired seeds with effective batch size 128 and learning rate $10^{-4}$.
+
+We trained the 80 GMM models in the five-sampler comparison for 50,000 updates each and the 30 CIFAR-10 models and 128 additional GMM intervention models for 10,000 updates each. All runs used Adam~\cite{adam} in FP32. We report the main comparisons at 10,000 updates and assess the stability of the GMM results at 50,000 updates.
+
+\textbf{Optimisation.} GMM seeds are 0--7 with separate data and time generators seeded by $10{,}000+k$ and $20{,}000+k$ for seed $k$. CIFAR-10 seeds are 0--2 with batch generator seed $19{,}000+k$. Both use Adam with $(\beta_1,\beta_2)=(0.9,0.999)$, $\epsilon=10^{-8}$, zero weight decay and constant learning rate. The image runs accumulate eight microbatches of 16, with dropout disabled. Images are drawn with replacement, flipped horizontally with probability $1/2$ and mapped to $[-1,1]$. On an RTX 5090, timing runs on CIFAR-10 gave 2.11 seconds per update for EMD and 2.42 for LMD.
+
+We evaluate derivatives by Jacobian-vector products in $(z,r,t)$ along $(v,0,1)$ for EMD and $(0,1,0)$ for LMD. We differentiate the entire residual with respect to the student parameters, including the dependence of the LMD teacher input on the student. Freezing the teacher fixes its parameters while retaining its derivative with respect to the input.
+
+\subsection{Reference solutions and paired comparisons}
+\textbf{Teacher and evaluation.} The CIFAR-10 model uses the \href{https://github.com/gnobitab/RectifiedFlow/tree/5a1fd4dd3ea7db764ce370a84ce35f9c8b15fde6/ImageGeneration}{RectifiedFlow implementation}~\cite{rf} at revision \texttt{5a1fd4dd3ea7}, with teacher weight file SHA-256 prefix \texttt{27d1463f57355676}. For the pretrained network $f$, the reversed field is $v(z,t)=-f(z,999(1-t))$. Both datasets use evaluation seed 9217. For the CIFAR-10 time grid, we use 16 fourth-order Runge--Kutta (RK4) steps per 0.1 time unit. FID uses the 2,048-dimensional features of \texttt{pytorch-fid}.
+
+We estimate~\eqref{eq:mse} with RK4 solutions on 4,096 fixed inputs for the GMM (256 steps) and 128 for CIFAR-10 (64 steps). On 16 image inputs the MSE between solutions at 64 and 128 steps was $6.84\times10^{-7}$. Evaluation inputs are shared across conditions. Reported 95\% confidence intervals (CIs) are pointwise Student $t$ intervals over within-seed differences. They describe variation across training seeds conditional on the reference inputs. All seeds were retained.
+
+\textbf{Sampling.} The Beta distributions have mean locations $1/6$ and $5/6$. Uniform location induces density $(1-\Delta)^{-1}$ on the time triangle. Changing $s$ also changes $t$, hence the distribution of the training input $Z_t$. In the GMM intervention a common uniform draw $w$ selects replacement when $w<\alpha$. The control uses $s=w/\alpha$ conditional on replacement, giving a uniform location at the original duration.
+
+
+\clearpage
+\section{Comparisons across sampling distributions}
+\subsection{One-step accuracy and training budget}\label{app:budget}
+\begin{table}[!htb]
+\centering\small
+\caption{One-step map MSE ($\times 10^{-3}$) after 10,000 updates. Entries are means $\pm$ sample standard deviations across training seeds. Bold indicates the minimum in each column.}
+\label{tab:endpoint}
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccc@{}}
+\toprule
+ &\multicolumn{2}{c}{Gaussian mixture ($n=8$)}&\multicolumn{2}{c}{CIFAR-10 ($n=3$)}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Location & EMD & LMD & EMD & LMD\\
+\midrule
+\tableinput means.tex
+\bottomrule
+\end{tabular*}
+\end{table}
+
+The endpoint reversal persisted in all eight GMM seeds from 10,000 to 50,000 updates. Over this interval, the mean within-seed change in $A$ was $-0.0013$ (95\% CI $[-0.0704,0.0678]$). The ranking of the five samplers was less stable. At 50,000 updates, LMD with Beta-right had lower mean MSE than LMD with Noise, with a paired difference of $-0.0060$ ($[-0.0363,0.0243]$).
+
+\subsection{Paired map error and distributional fidelity}\label{app:fid}
+A change in the assignment of outputs to noise inputs can increase $M$ even if the output distribution improves. To compare the two criteria on identical samples, we recompute the one-step MSE on 5,000 shared inputs and evaluate Fr\'echet Inception Distance (FID)~\cite{fid} against the 50,000 CIFAR-10 training images. FID compares Gaussian fits to image features through their means and covariances. We quantise both sets to eight bits for feature extraction and retain unclipped model outputs for MSE.
+
+\begin{table}[!htb]
+\centering\small
+\caption{One-step CIFAR-10 evaluation on 5,000 inputs per model. Entries give means $\pm$ sample standard deviations across three seeds. MSE is in units of $10^{-3}$. Lower values are better. The integrated teacher has FID 7.53 on the same inputs.}
+\label{tab:quality}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lcccc@{}}
+\toprule
+ &\multicolumn{2}{c}{EMD}&\multicolumn{2}{c}{LMD}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Location & MSE & FID & MSE & FID\\
+\midrule
+\tableinput quality.tex
+\bottomrule
+\end{tabular*}
+\end{table}
+
+For EMD, moving from Data to Beta-left increased MSE in all three pairs while reducing FID in all three (Table~\ref{tab:quality}). The paired changes were $+0.00146$ (95\% CI $[0.00090,0.00202]$) and $-14.13$ ($[-21.14,-7.12]$), respectively. For LMD, Noise attained the lowest mean on both criteria. The large gap to the teacher and the finite sample size limit what these FID differences imply about absolute image quality.

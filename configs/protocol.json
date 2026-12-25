@@ -1,0 +1,205 @@
+{
+  "revision": "5a1fd4dd3ea7db764ce370a84ce35f9c8b15fde6",
+  "teacher_sha256": "27d1463f573556765d380b1983664d24e00a194853e0778f5af18fcdf34500de",
+  "inception_sha256": "6726825d0af5f729cebd5821db510b11b1cfad8faad88a03f1befd49fb9129b2",
+  "reference_sha256": "0404592d5cd3b447578a8a583f6d9490c168486871ff2262d6a15c0c7cedca27",
+  "fid_stats_sha256": "b7e1d9d52cab6c13470c5b9ca0e5726341d21e29c31a24121631f21db02060ff",
+  "micro": 16,
+  "effective_batch": 128,
+  "steps": 10000,
+  "lr": 0.0001,
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "jobs": [
+    [
+      "EMD",
+      "data",
+      0
+    ],
+    [
+      "LMD",
+      "data",
+      0
+    ],
+    [
+      "EMD",
+      "beta_left",
+      0
+    ],
+    [
+      "LMD",
+      "beta_left",
+      0
+    ],
+    [
+      "EMD",
+      "uniform",
+      0
+    ],
+    [
+      "LMD",
+      "uniform",
+      0
+    ],
+    [
+      "EMD",
+      "beta_right",
+      0
+    ],
+    [
+      "LMD",
+      "beta_right",
+      0
+    ],
+    [
+      "EMD",
+      "noise",
+      0
+    ],
+    [
+      "LMD",
+      "noise",
+      0
+    ],
+    [
+      "EMD",
+      "data",
+      1
+    ],
+    [
+      "LMD",
+      "data",
+      1
+    ],
+    [
+      "EMD",
+      "beta_left",
+      1
+    ],
+    [
+      "LMD",
+      "beta_left",
+      1
+    ],
+    [
+      "EMD",
+      "uniform",
+      1
+    ],
+    [
+      "LMD",
+      "uniform",
+      1
+    ],
+    [
+      "EMD",
+      "beta_right",
+      1
+    ],
+    [
+      "LMD",
+      "beta_right",
+      1
+    ],
+    [
+      "EMD",
+      "noise",
+      1
+    ],
+    [
+      "LMD",
+      "noise",
+      1
+    ],
+    [
+      "EMD",
+      "data",
+      2
+    ],
+    [
+      "LMD",
+      "data",
+      2
+    ],
+    [
+      "EMD",
+      "beta_left",
+      2
+    ],
+    [
+      "LMD",
+      "beta_left",
+      2
+    ],
+    [
+      "EMD",
+      "uniform",
+      2
+    ],
+    [
+      "LMD",
+      "uniform",
+      2
+    ],
+    [
+      "EMD",
+      "beta_right",
+      2
+    ],
+    [
+      "LMD",
+      "beta_right",
+      2
+    ],
+    [
+      "EMD",
+      "noise",
+      2
+    ],
+    [
+      "LMD",
+      "noise",
+      2
+    ]
+  ],
+  "optimizer": "Adam defaults",
+  "precision": "fp32",
+  "eval_precision": "fp32",
+  "student_dropout": "eval",
+  "measured_seconds_per_update": {
+    "EMD": 2.1141002853401005,
+    "LMD": 2.4187421158421785
+  },
+  "velocity": "negative official EMA output at 999*(1-t), exact endpoints",
+  "data": "verified CIFAR-10 train; [-1,1]; paired random horizontal flips; sampling with replacement",
+  "evaluation": "1-NFE coordinate Map MSE every 500; FID-5K at 5000 and 10000",
+  "checkpoint_every": 1000,
+  "reference_samples": 128,
+  "teacher_notes": "Official solver starts at tau=.001; positional network accepts 0..999. Project integrates full [1,0].",
+  "parameter_count": 61806467,
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "torch": "2.11.0.dev20260124+cu128",
+  "cuda": "12.8",
+  "python": "3.10.19",
+  "sources": {
+    "budget5k_report.py": "ffd5d8656f4fdeafc1b9f75aabd67ccc3a5ddd6e61b40bbcf9a0ff38699d0f2f",
+    "core.py": "681279eb05e7901b018e1f9a1b8e3ae8dc9acaed7f2bd62dc300d2fb8f163746",
+    "report.py": "46c038153f99dd636f5becce036ffc502056ec0faa45383ed08e3417af3832db",
+    "experiment.py": "36dcef24811247895977aa41dbd060368754db55512b1eb05f4acb90002c6626",
+    "evaluation.py": "f9a907d5e41b387bd1c3871e0ba61e991a34093f83824640f7e598d161a4075d",
+    "setup_model.py": "50e6d0f3732f3bf2d97dae38a4730c6cf27d6c20f16ab5f68d41a5091f9bb849",
+    "precision_profile.py": "c2d0948f926d63389320491cbed92e3922969fbc43be4e5fc93ee568b963342e"
+  },
+  "start_step": 5000,
+  "parents": {
+    "base": "14c3e885eea4ff4fc3b7badcd8a4f8f40bb29b9952739bfb8c9ae1db3a3ac155",
+    "beta": "3425eb6a016fc717cb6c53845c29a0779ae37fcf14b9b8f0918c8b8e3fd7decc"
+  },
+  "continuation_sources": {
+    "continue_run.py": "9a5d9f2b3214418618b98b5c8caf02532037191aceb7162a271298b7267ebab3",
+    "experiment_10k.py": "b0645a1c86f184794ae723079c2f9e070e8693aa4e3653365b5498910c6f4972"
+  }
+}

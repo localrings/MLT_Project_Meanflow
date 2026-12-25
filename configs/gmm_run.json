@@ -1,0 +1,20 @@
+{
+  "width": 128,
+  "lr": 0.0003,
+  "diagonal": 0.5,
+  "precision": "fp32",
+  "adam": "fused",
+  "loss": "mean over samples and coordinates",
+  "block": 25,
+  "torch": "2.11.0.dev20260124+cu128",
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "source": "78b21792cd6d2de398161f371a140d6244b78d3d9b701a9b59e23a90ff011896",
+  "toy_source": "d98f0d23b3fdba7f63d5ebfae2d2579468c8d4d18b65ea3c843e075a183ae07a",
+  "reference_sha256": "107daf9313458bfbb5c271459a5d9729b8c01ff5fdcb817d526ae102d01eb78d",
+  "identity": "EMD",
+  "strategy": "data",
+  "seed": 0,
+  "steps": 10000,
+  "eval_every": 1000,
+  "batch": 1024
+}

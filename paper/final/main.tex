@@ -1,0 +1,152 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Machine Learning Theory -- Final Report (V13)
+% Adapted from the course template by Angelica Aviles-Rivero.
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\documentclass[10pt]{article}
+\usepackage[a4paper, margin=1.0in]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amsthm,amssymb}
+\usepackage{lmodern}
+\usepackage{booktabs}
+
+\definecolor{thu}{rgb}{0.29,0.0,0.51}
+\definecolor{mlt-blue}{rgb}{0.10,0.34,0.52}
+\usepackage[breaklinks,colorlinks,citecolor=mlt-blue,linkcolor=black,urlcolor=mlt-blue]{hyperref}
+\hypersetup{
+  pdftitle={Objective-Aligned Time Sampling for Flow Map Distillation},
+  pdfauthor={Rui Li}
+}
+
+\makeatletter
+\renewcommand\section{\@startsection{section}{1}{\z@}{-15pt plus -2pt minus -2pt}{6pt}{\large\bfseries}}
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-11pt plus -1.5pt minus -1.5pt}{4pt}{\normalsize\bfseries}}
+\long\def\@makecaption#1#2{%
+  \vskip 6pt
+  \sbox\@tempboxa{\small\textbf{#1.} #2}%
+  \ifdim \wd\@tempboxa >\hsize
+    {\small\textbf{#1.} #2\par}
+  \else
+    \global \@minipagefalse
+    \hb@xt@\hsize{\hfil\box\@tempboxa\hfil}%
+  \fi
+  \vskip 4pt}
+\makeatother
+\newenvironment{cenum}{\begin{enumerate}\setlength{\itemsep}{3pt}\setlength{\parskip}{0pt}\setlength{\topsep}{5pt}}{\end{enumerate}}
+
+\linespread{1.04}
+\setlength{\parindent}{1.2em}
+\setlength{\parskip}{3pt plus 1pt}
+\setlength{\intextsep}{14pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{16pt plus 2pt minus 2pt}
+\renewcommand{\arraystretch}{1.15}
+\renewcommand{\topfraction}{.88}
+\renewcommand{\bottomfraction}{.72}
+\renewcommand{\textfraction}{.10}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Ph}{\widehat{\Phi}}
+\newcommand{\RE}{R_{\mathrm{E}}}
+\newcommand{\RL}{R_{\mathrm{L}}}
+\newcommand{\BE}{B_{\mathrm{E}}}
+\newcommand{\BL}{B_{\mathrm{L}}}
+\newcommand{\en}[1]{\lVert #1\rVert_d^2}
+\newcommand{\normd}[1]{\lVert #1\rVert_d}
+\newcommand{\fig}[4]{\begin{figure}[!htb]\centering\includegraphics[width=#2\linewidth]{figures/#1.pdf}\caption{#3}\label{#4}\end{figure}}
+\makeatletter\let\tableinput\@@input\makeatother
+
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+
+\raggedbottom
+\setlength{\abovedisplayskip}{10pt plus 2pt minus 2pt}
+\setlength{\belowdisplayskip}{10pt plus 2pt minus 2pt}
+\setlength{\emergencystretch}{1em}
+
+\begin{document}
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+    \centering
+    \includegraphics[width=0.48\textwidth]{figures/tsinghua_logo.png}\par\vspace{2.6cm}
+    {\Huge \bfseries Objective-Aligned Time Sampling\\[5pt] for Flow Map Distillation\par}
+    \vspace{.55cm}
+    {\Large\color{mlt-blue} Eulerian and Lagrangian Error Propagation\par}
+    \vspace{2.1cm}
+    \includegraphics[width=0.19\textwidth]{figures/ymsc-logo.png}\par\vspace{2.2cm}
+    \setlength{\parskip}{4pt}
+    {\Large \textbf{Rui Li}\par}
+    \vspace{.6cm}
+    {\normalsize \href{https://github.com/localrings/MLT_Project_Meanflow}{\texttt{github.com/localrings/MLT\_Project\_Meanflow}}\par}
+\end{titlepage}
+\hypersetup{pageanchor=true}
+\setcounter{page}{1}
+
+\begin{abstract}
+Flow map distillation enables one-step or few-step generation by learning transport maps over arbitrary time intervals. How should these intervals be sampled during training? We study two differential formulations of the same flow map, Eulerian (EMD) and Lagrangian (LMD) map distillation. For any target map, EMD and LMD each control the map error through residuals along a characteristic path. The two paths are orthogonal. We establish conditions under which the training distribution controls this error, explaining the opposite sampling preferences observed on a Gaussian mixture and CIFAR-10. Moving the target map into the interior of the time domain tests this geometric prediction directly: on the Gaussian mixture, the predicted path ranked first among six candidates in 47 of 48 comparisons across targets, objectives and seeds. We further show that the benefits of boundary specialization depend on the inference schedule and that interval location alone can reverse the relative image-quality ranking of EMD and LMD. Given a target map, the distillation objective identifies which endpoint to hold fixed when sampling shorter training intervals.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Continuous-time generative models such as flow matching~\cite{fm} and rectified flow~\cite{rf} map Gaussian noise (at $t=1$) to data (at $t=0$) by integrating a learned velocity field with an ordinary differential equation (ODE) solver, which requires many sequential evaluations. Flow map distillation amortizes this integration by learning a student map $\Ph_{r,t}(z)$ that transports a state from any source time $t$ directly to an earlier destination time $r$ in a single pass~\cite{boffi,meanflow}. Rather than precomputing expensive ODE trajectories for every pair $(r,t)$, distillation enforces local differential consistency across random intervals in the time triangle $\mathcal{T}=\{(r,t):0\le r\le t\le 1\}$. At inference, however, one-step generation evaluates only the full transport map $(r,t)=(0,1)$, whereas multi-step generation composes a sequence of shorter maps. This mismatch raises a natural question: \emph{how should training intervals be sampled under a given differential objective and inference target?}
+
+Whereas consistency models~\cite{cm} learn transport maps with a fixed data destination, two-time flow maps extend distillation across the full triangle $\mathcal{T}$ and expose the role of interval sampling. Two gaps in prior work motivate our analysis. MeanFlow~\cite[Table~1a,d]{meanflow} observes strong sensitivity to the time-sampling distribution, but draws two times independently and orders them, simultaneously altering both interval \emph{duration} $\Delta=t-r$ and interval \emph{location}. Flow Map Matching~\cite{boffi} introduces two equivalent differential characterizations of the same flow map—Eulerian (EMD) and Lagrangian (LMD) map distillation—and reports better performance for LMD under a fixed sampler, attributing the difference to the difficulty of optimizing spatial derivatives in EMD.
+
+Both differential equations recover the same flow map when satisfied exactly throughout the time domain. With approximate solutions, however, residuals at different locations control the error of a given target map (Proposition~\ref{prop:bound}). Holding the duration distribution fixed, we observe opposite sampling preferences for EMD and LMD (Figure~\ref{fig:reversal}). On the Gaussian mixture, the preferred paths move with the target (Figure~\ref{fig:relocation}).
+
+Our contributions are threefold:
+\begin{cenum}
+  \item \emph{Error propagation and sampling stability.} We characterize the orthogonal characteristic paths governing target-map accuracy under EMD and LMD, and establish how identifiability, regularity, and near-path sampling mass affect error control.
+  \item \emph{Target-dependent sampling preferences.} We isolate interval location from duration and show that the preferred training path moves with the target map, following both the orientation and location predicted by the differential objective.
+  \item \emph{Implications for inference.} We examine how target-specific specialization trades off against interior coverage under multi-step schedules, and show that the relative performance of EMD and LMD can reverse under different time samplers.
+\end{cenum}
+
+\section{Flow Map Distillation and Time Sampling}
+\label{sec:setup}
+
+Let $X\sim p_{\mathrm{data}}$ in $\R^d$ and $\epsilon\sim\mathcal{N}(0,I_d)$ be independent. The linear interpolant $Z_t=(1-t)X+t\epsilon$~\cite{fm,rf} induces the marginal velocity $v^*(z,t)=\E[\epsilon-X\mid Z_t=z]$, whose probability flow ODE $\dot{z}_\tau=v^*(z_\tau,\tau)$ reproduces the marginals of $Z_t$. Given a fixed teacher velocity field $v:\R^d\times[0,1]\to\R^d$ (either analytic $v^*$ or a frozen pretrained model), its flow map $\Phi_{r,t}$ transports a state $z_t$ backward to $z_r$ along $\dot{z}_\tau=v(z_\tau,\tau)$ for $0\le r\le t\le 1$. Writing $\Delta=t-r>0$,
+\begin{equation}
+  \Phi_{r,t}(z_t)=z_t-\Delta u^*(z_t,r,t),\qquad
+  u^*(z_t,r,t)=\frac{1}{\Delta}\int_r^t v(z_\tau,\tau)\,d\tau.
+  \label{eq:average}
+\end{equation}
+Following Geng et al.~\cite{meanflow}, we parameterize the student map via an average-velocity network $u_\theta$:
+\begin{equation}
+  \Ph_{r,t}(z)=z-\Delta u_\theta(z,r,t),
+  \label{eq:map}
+\end{equation}
+so that $\Ph_{t,t}(z)=z$ holds identically on the diagonal $r=t$. One-step generation maps noise to $\Ph_{0,1}(\epsilon)=\epsilon-u_\theta(\epsilon,0,1)$, and $K$-step generation composes $\Ph_{t_0,t_1}\circ\cdots\circ\Ph_{t_{K-1},t_K}(\epsilon)$ along $0=t_0<\cdots<t_K=1$.
+
+The exact flow map satisfies two equivalent first-order differential identities~\cite{boffi}. Holding the destination $r$ fixed while moving the source along a teacher trajectory gives $D_v\Phi_{r,t}=0$, where $D_v=\partial_t+v(z,t)\cdot\nabla_z$. Holding the source $(z,t)$ fixed and differentiating in $r$ gives $\partial_r\Phi_{r,t}(z)=v(\Phi_{r,t}(z),r)$. Substituting~\eqref{eq:map} yields the Eulerian (EMD) and Lagrangian (LMD) residuals, with $u=u_\theta(z,r,t)$:
+\begin{align}
+  \RE(z,r,t)&=-D_v\Ph_{r,t}(z)=u+\Delta D_v u-v(z,t),\label{eq:euler}\\
+  \RL(z,r,t)&=\partial_r\Ph_{r,t}(z)-v(\Ph_{r,t}(z),r)=u-\Delta\partial_r u-v(\Ph_{r,t}(z),r).\label{eq:lag}
+\end{align}
+In EMD, the teacher velocity is evaluated at the input state $z$. In LMD, it is evaluated at the predicted destination $\Ph_{r,t}(z)$, coupling prediction errors back into the residual.
+
+\fig{fig1_geometry}{1.0}{Decoupled interval sampling and error propagation in $\mathcal{T}$. \textbf{(a)} At fixed duration $\Delta=0.4$, varying $s\in[0,1]$ slides the interval between Data ($s=0$) and Noise ($s=1$), equidistant from $(0,1)$ (star); an interior target $(a,b)$ is marked by a diamond. \textbf{(b, c)} Errors propagate from the exact diagonal along orthogonal characteristic paths: vertical fixed destination $r=a$ for EMD and horizontal fixed source $t=b$ for LMD.}{fig:geometry}
+
+To isolate interval location from duration, we parameterize every off-diagonal interval by its duration $\Delta\in(0,1]$ and a normalized location $s\in[0,1]$:
+\begin{equation}
+  r=(1-\Delta)s,\qquad t=r+\Delta.
+  \label{eq:location}
+\end{equation}
+Fixing the distribution of $\Delta$ while varying $s$ slides the interval along a constant-duration segment (Figure~\ref{fig:geometry}a). The endpoints $s=0$ and $s=1$ place intervals on the \emph{Data} boundary $r=0$ and the \emph{Noise} boundary $t=1$, which are equidistant from $(0,1)$ for every $\Delta$. For each objective $I\in\{\mathrm{E},\mathrm{L}\}$, training minimizes $J_I(\theta)=\E\en{R_I(Z_t,r,t)}$, where $\en{a}=d^{-1}\sum_{j=1}^d a_j^2$, using full gradients through the residual. Half of the draws lie on the diagonal $r=t$, where both residuals reduce to $u_\theta(Z_t,t,t)-v(Z_t,t)$, and the remainder draw $\Delta\sim U(0,1)$ independently of $s$.
+
+\input{theory}
+\input{experiments}
+\input{discussion}
+
+\clearpage
+\bibliographystyle{plain}
+\bibliography{reference}
+
+\clearpage
+\appendix
+\input{appendix}
+\end{document}

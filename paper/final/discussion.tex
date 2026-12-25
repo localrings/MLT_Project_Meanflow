@@ -1,0 +1,19 @@
+\newpage
+\section{Discussion and Conclusion}
+\label{sec:discussion}
+
+\paragraph{Practical implications.}
+Our analysis turns time-interval sampling from an ad hoc hyperparameter into a geometric design choice. Given a target map, the differential objective identifies the characteristic path along which supervision controls its error. For a prescribed inference schedule, this suggests allocating training intervals across the characteristic paths of the queried maps while retaining sufficient interior coverage for generalization, and evaluating the final sampler on the full schedule using the metric of interest. The ranking reversal between EMD and LMD further highlights that distillation objectives should be compared across multiple time samplers rather than under a single default distribution.
+
+\paragraph{Beyond axis-aligned paths.}
+Stepping back, the geometric picture in Figure~\ref{fig:geometry} also invites the converse question: \emph{can we design differential objectives by choosing the paths along which errors propagate?} From this perspective, EMD and LMD are two extreme, axis-aligned special cases of a broader family. Differentiating the exact transport relation $\Phi_{r(\tau),t(\tau)}(z_{t(\tau)})=z_{r(\tau)}$ along any smooth curve $\gamma(\tau)=(r(\tau),t(\tau))$ in $\mathcal{T}$ with $\dot{z}_{t(\tau)}=\dot{t}(\tau)v(z_{t(\tau)},t(\tau))$ yields the generalized path identity
+\begin{equation}
+  \dot{t}(\tau)\,D_v\Phi_{r,t}(z)+\dot{r}(\tau)\,\big(\partial_r\Phi_{r,t}(z)-v(\Phi_{r,t}(z),r)\big)=0.
+  \label{eq:general_path}
+\end{equation}
+Replacing $\Phi$ with the student map $\Ph$ defines a continuum of path-aligned training residuals. Setting $\dot{r}=0$ recovers EMD, and setting $\dot{t}=0$ recovers LMD. Along a monotone curve from $(r_0,r_0)$ to $(a,b)$, bounding the velocity feedback term in the path error ODE by $L|r'(\tau)|\,\normd{e(\tau)}$ yields a propagation-bound factor of $\exp\!\big(L\int|r'(\tau)|\,d\tau\big)=\exp(L(r_0-a))$, interpolating continuously between $1$ and $e^{L(b-a)}$. Intermediate paths may therefore offer a way to balance error amplification and coverage of interior intervals.
+
+\paragraph{Scope and limitations.}
+Our study focuses on distillation from frozen teacher velocity fields with full gradients through the differential residuals, whereas MeanFlow~\cite{meanflow} trains from scratch using conditional targets with a stop-gradient operator; how detached targets interact with characteristic propagation remains open. In addition, our boundary bound~\eqref{eq:coverage} assumes that interpolated training states match the marginals of teacher trajectories along the matched ray; while exact for the analytic GMM and on $t=1$, a nonzero boundary residual discrepancy ($\tau_{\mathrm{E}}>0$ in~\eqref{eq:strip}) can arise along $r=0$ for imperfect pretrained teachers. Finally, our image experiments use three seeds and modest training budgets on CIFAR-10.
+
+Together, these findings motivate the joint design of differential objectives, training interval distributions, and inference schedules.

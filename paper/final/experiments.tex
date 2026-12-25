@@ -1,0 +1,42 @@
+\newpage
+\section{Characteristic Alignment Across Target Maps}
+\label{sec:alignment}
+
+We test our predictions on a two-dimensional eight-mode Gaussian mixture (GMM) with an analytic velocity field and on CIFAR-10~\cite{cifar} with a frozen Rectified Flow teacher~\cite{rf}. To isolate interval location, we hold the duration distribution fixed across samplers and pair random seeds within each comparison. Experimental details and full numerical tables appear in Appendix~\ref{app:protocol}.
+
+\subsection{Opposite endpoint preferences}
+We first evaluate five location samplers for $s$: Data ($s=0$), $\mathrm{Beta}(1,5)$ (concentrated near Data), Uniform, $\mathrm{Beta}(5,1)$ (concentrated near Noise), and Noise ($s=1$). Figure~\ref{fig:reversal} shows that EMD consistently favors the Data boundary whereas LMD favors the Noise boundary, with the preference reversing in every paired seed on both GMM ($n=8$) and CIFAR-10 ($n=3$). On GMM, switching between the two boundaries changes one-step EMD error by over two orders of magnitude (Appendix~\ref{app:protocol}). The same reversal appears between the two mirrored Beta distributions, which share full support over $[0,1]$ but allocate very different probability mass near each boundary—consistent with the near-boundary mass dependence $p_I(h)$ in Corollary~\ref{cor:mass}.
+
+\fig{fig2_crossover}{0.98}{One-step Map MSE (log scale) across five interval-location samplers on GMM ($n=8$ paired seeds) and CIFAR-10 ($n=3$). Thin lines show individual seeds and bold curves show means.}{fig:reversal}
+
+\clearpage
+\subsection{Moving the target into the interior}
+The data and noise boundaries are distinguished by both the geometry of the differential objectives and the underlying distributions. To separate these explanations, we move the target map away from both boundaries. If the sampling preference follows characteristic geometry, it should move with the target.
+
+For an interior target map $\Phi_{a_i,b_i}$, Proposition~\ref{prop:bound} identifies two orthogonal matched rays: the fixed-destination ray $R_i=\{(a_i,t):a_i\le t\le b_i\}$ for EMD and the fixed-source ray $T_i=\{(r,b_i):a_i\le r\le b_i\}$ for LMD. We evaluate three equal-duration interior targets on GMM,
+\[
+  (a_1,b_1)=(0.1,0.7),\qquad (a_2,b_2)=(0.2,0.8),\qquad (a_3,b_3)=(0.3,0.9),
+\]
+along with their six corresponding candidate paths $R_1,R_2,R_3$ and $T_1,T_2,T_3$, all sharing $\Delta\sim U(0,0.6)$ (Figure~\ref{fig:relocation}a). For a given duration $\Delta$, the points $(a_i,a_i+\Delta)$ on $R_i$ and $(b_i-\Delta,b_i)$ on $T_i$ lie at the same Euclidean distance $b_i-a_i-\Delta$ from the target in the time triangle. Comparing these two paths tests whether the preferred orientation switches with the objective. Comparing parallel paths tests whether the preferred location moves with the target. We evaluate each model on all three targets using shared teacher trajectories. Figure~\ref{fig:relocation}b,c shows seed averages. We rank the six paths separately for each target, objective, and seed.
+
+\fig{fig3_relocation}{0.95}{Interior target relocation on GMM. \textbf{(a)} Three equal-duration interior targets $\Phi_{a_i,b_i}$ (gold diamonds) and their matched fixed-destination ($R_i$, blue) and fixed-source ($T_i$, red) rays. \textbf{(b, c)} Cross-seed mean Map MSE ($\times 10^{-3}$, log scale) across targets (rows) and training paths (columns); gold outlines mark the theoretically predicted rays.}{fig:relocation}
+
+Across three targets, two objectives, and eight seeds, the predicted path beat its perpendicular counterpart in all $48$ comparisons and ranked first among six candidates in $47$. Both counts held at $10{,}000$ and $50{,}000$ updates. For example, to learn the map from $0.8$ to $0.2$, EMD favored shorter intervals ending at $0.2$, while LMD favored those starting at $0.8$.
+
+\section{Sampling for One-Step and Multi-Step Inference}
+\label{sec:inference}
+
+\subsection{From single-target specialization to interior coverage}
+A multi-step schedule $0=t_0<\cdots<t_K=1$ queries several target maps. For each step from $t_k$ to $t_{k-1}$, the error bound singles out shorter intervals ending at $t_{k-1}$ for EMD or starting at $t_k$ for LMD. This suggests a schedule-aware sampling strategy: draw a step from the intended inference schedule and then sample a shorter training interval along its characteristic path. How to distribute training samples across steps remains open.
+
+To examine the trade-off between specialization and coverage, we compare boundary and Beta sampling on a grid of CIFAR-10 intervals (Figure~\ref{fig:triangle}). For both objectives, direct boundary sampling achieves lower error along its matched edge, whereas the corresponding near-boundary Beta distribution achieves lower error across nearly the entire interior.
+
+\fig{fig5_triangle}{0.96}{CIFAR-10 error ratios across the time triangle (Beta MSE divided by direct boundary MSE; outlined cell is $(0,1)$). Direct boundary sampling dominates its matched edge, whereas Beta dominates the interior.}{fig:triangle}
+
+\subsection{Dependence on the inference schedule}
+The grid evaluates individual maps on teacher trajectories. During generation, each later map receives a student-generated state, so we also evaluate the full composition (Figure~\ref{fig:nfe}a; Appendix~\ref{app:protocol}). Across all three seeds, the lowest EMD map error came from Data at one step, Beta-left at two steps and Uniform at four and eight steps. Noise remained best for LMD at every tested step count. For LMD, Beta-right gives lower average interior error, yet Noise produces more accurate compositions. How much of this advantage comes from the first step, and how much from the propagation of later errors?
+
+\fig{fig6_nfe}{0.98}{CIFAR-10 multi-step map error and one-step image quality ($n=3$ seeds). \textbf{(a)} EMD Map MSE across inference step counts (NFE). \textbf{(b)} One-step FID-5K across all five interval-location samplers for EMD and LMD.}{fig:nfe}
+
+\subsection{Image quality and prior comparisons}
+On CIFAR-10, we measure distributional image quality via one-step Fr\'echet Inception Distance (FID-5K~\cite{fid}, lower is better). Under our shared protocol, EMD achieved lower one-step FID-5K under Data sampling, while LMD achieved lower FID-5K under Noise sampling (Figure~\ref{fig:nfe}b; Appendix~\ref{app:protocol}). This reversal shows that comparing distillation objectives under a single interval sampler can confound algorithmic differences with sampling mismatch, motivating evaluation across several samplers. Even within EMD, switching from Data to Beta-left slightly increased one-step map error while improving mean FID-5K.

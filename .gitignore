@@ -21,3 +21,12 @@ paper/*.synctex*
 .DS_Store
 !/data/cifar10_reference.npz
 !/data/cifar10_preview.npz
+
+# Local builds of the final report
+/paper/final/main.aux
+/paper/final/main.bbl
+/paper/final/main.blg
+/paper/final/main.log
+/paper/final/main.out
+/paper/final/main.pdf
+/paper/final/*.synctex*

@@ -1,0 +1,85 @@
+\section{Error Propagation in EMD and LMD}
+\label{sec:theory}
+
+We analyze how training residuals govern the accuracy of an arbitrary target map $\Phi_{a,b}$ with $0\le a<b\le 1$. Along teacher trajectories $z_\tau=\Phi_{\tau,1}(z_1)$ with $z_1\sim\mathcal{N}(0,I_d)$, we measure map accuracy by the paired per-coordinate mean squared error
+\begin{equation}
+  M_{a,b}=\E\en{\Ph_{a,b}(z_b)-z_a},
+  \label{eq:mse_ab}
+\end{equation}
+writing $M=M_{0,1}$. This coupled error upper-bounds the squared $2$-Wasserstein distance ($W_2^2\le dM_{a,b}$~\cite{boffi}) while tracking pointwise fidelity along teacher trajectories.
+
+\subsection{Orthogonal error paths}
+Define the residual energies along the fixed-destination ray $r=a$ and the fixed-source ray $t=b$:
+\begin{equation}
+  \BE(a,b)=\int_a^b \E\en{\RE(z_t,a,t)}\,dt,\qquad
+  \BL(a,b)=\int_a^b \E\en{\RL(z_b,r,b)}\,dr.
+  \label{eq:energies}
+\end{equation}
+Extending the endpoint bounds of Boffi et al.~\cite[Eqs.~(B.11) and (B.18)]{boffi} to arbitrary intervals $[a,b]$ makes the geometric and stability structure of both objectives transparent.
+
+\begin{proposition}[Target map error propagation]
+\label{prop:bound}
+Let $0\le a<b\le 1$. Assume $u_\theta\in C^1$, $v$ is continuous and uniformly $L$-Lipschitz in space, and both energies in~\eqref{eq:energies} are finite. Along any teacher trajectory $z_\tau=\Phi_{\tau,1}(z_1)$,
+\begin{align}
+  \Ph_{a,b}(z_b)-z_a &= -\int_a^b \RE(z_t,a,t)\,dt, \label{eq:signed_ab}\\
+  \normd{\Ph_{a,b}(z_b)-z_a} &\le \int_a^b e^{L(r-a)}\normd{\RL(z_b,r,b)}\,dr. \label{eq:stability_ab}
+\end{align}
+Hence $M_{a,b}\le C_I(a,b)\,B_I(a,b)$, where $C_{\mathrm{E}}(a,b)=b-a$ and $C_{\mathrm{L}}(a,b)=\int_a^b e^{2L(r-a)}\,dr=\frac{e^{2L(b-a)}-1}{2L}$.
+\end{proposition}
+\begin{proof}
+For EMD,~\eqref{eq:euler} gives $\frac{d}{dt}\Ph_{a,t}(z_t)=-\RE(z_t,a,t)$ along $\dot{z}_t=v(z_t,t)$; integrating over $[a,b]$ from $\Ph_{a,a}(z_a)=z_a$ yields~\eqref{eq:signed_ab}. For LMD, let $e(r)=\Ph_{r,b}(z_b)-z_r$. Subtracting $\dot{z}_r=v(z_r,r)$ from~\eqref{eq:lag} gives the backward error ODE
+\begin{equation}
+  e'(r) = v(z_r+e(r),r)-v(z_r,r)+\RL(z_b,r,b),\qquad e(b)=0.
+  \label{eq:lmd_ode}
+\end{equation}
+Integrating over $[r,b]$ with the $L$-Lipschitz bound gives $\normd{e(r)}\le\int_r^b(L\normd{e(\tau)}+\normd{\RL(z_b,\tau,b)})\,d\tau$. Gr\"onwall's inequality at $r=a$ gives~\eqref{eq:stability_ab}, and Cauchy--Schwarz over $[a,b]$ yields $M_{a,b}\le C_I(a,b)B_I(a,b)$.
+\end{proof}
+
+Intuitively, both objectives build the target map $\Ph_{a,b}$ by integrating local consistency checks outward from the exact identity $\Ph_{\tau,\tau}(z)=z$ on the diagonal $r=t$ (Figure~\ref{fig:geometry}b,c). Proposition~\ref{prop:bound} separates them in two ways. Geometrically, they integrate along orthogonal \emph{characteristic paths}: the vertical fixed-destination ray $\{r=a,\,t\in[a,b]\}$ for EMD and the horizontal fixed-source ray $\{t=b,\,r\in[a,b]\}$ for LMD. Analytically, EMD error is a linear integral whose constant $C_{\mathrm{E}}(a,b)=b-a$ does not depend on $L$. In LMD, integrating~\eqref{eq:lmd_ode} splits the error into an integrated residual and a velocity feedback term,
+\begin{equation}
+  e(a)=U+V,\qquad U=-\int_a^b \RL(z_b,r,b)\,dr,\qquad V=-\int_a^b\big[v(z_r+e(r),r)-v(z_r,r)\big]\,dr,
+  \label{eq:uv_decomp}
+\end{equation}
+so $C_{\mathrm{L}}$ grows exponentially with $L(b-a)$, and reducing $\RL$ alone does not guarantee smaller error if feedback $V$ amplifies or offsets $U$. In the GMM reallocation experiment, integrated residual energy fell in all eight LMD runs, while map error fell in five (Appendix~\ref{app:feedback}).
+
+When a sampler places a fraction $\alpha>0$ of its off-diagonal draws uniformly along the matched ray and training states $Z_t$ share the marginals of teacher trajectories $z_t$ there, the matched ray contributes $\frac{\alpha}{2(b-a)}B_I(a,b)$ to $J_I$, yielding
+\begin{equation}
+  M_{a,b}\le C_I(a,b)\,B_I(a,b)\le \frac{2(b-a)C_I(a,b)}{\alpha}\,J_I.
+  \label{eq:coverage}
+\end{equation}
+
+\subsection{Identifiability and sampling stability}
+Proposition~\ref{prop:bound} establishes that supervising the matched ray is sufficient to control $M_{a,b}$. Is supervising only the opposite ray still enough to determine the target map? The answer is negative (proofs of all results in this subsection appear in Appendix~\ref{app:proofs}).
+
+\begin{proposition}[Opposite-path non-identifiability]
+\label{prop:null}
+For any smooth $v$ and $0\le a<b\le 1$, restricting $\RE$ to $\{r=t\}\cup\{t=b\}$ does not determine $\Ph_{a,b}$ among smooth average velocities. Symmetrically, restricting $\RL$ to $\{r=t\}\cup\{r=a\}$ does not determine $\Ph_{a,b}$.
+\end{proposition}
+Each operator differentiates tangentially to its own matched ray; on the opposite ray, a smooth perturbation can cancel its own residual through its normal derivative while shifting $\Ph_{a,b}$ arbitrarily.
+
+If restricted support fails, does a continuous distribution with full support over $\mathcal{T}$ resolve the issue? Without additional regularity, vanishing training loss provides no stability guarantee on the target map when the matched ray carries no point mass.
+
+\begin{proposition}[Boundary-layer instability of continuous sampling]
+\label{prop:layer}
+Assume $v$ is smooth and uniformly $L$-Lipschitz in space, and consider $(a,b)=(0,1)$. If the distribution of $s\in[0,1]$ has no atom at the matched endpoint ($s_{\mathrm{E}}=0$ for EMD, $s_{\mathrm{L}}=1$ for LMD), then for any $c\ne 0$ there exist smooth student maps with $J_I\to 0$ yet fixed $M=\en{c}$ (and $W_2^2=d\en{c}$).
+\end{proposition}
+Perturbing $u^*$ by $\Delta\psi(\xi/\eta)c$—where $\xi=r$ for EMD, $\xi=1-t$ for LMD, and $\psi\in C_c^\infty(-1,1)$ satisfies $\psi(0)=1$—shifts $\Ph_{0,1}$ by $-c$ while leaving the diagonal exact. Because $R_I$ differentiates tangentially to the boundary strip $\{\xi<\eta\}$, it never differentiates the transverse cutoff, keeping $|R_I|$ bounded while $\Pr(\xi<\eta)\to 0$ as $\eta\downarrow 0$.
+
+Under what conditions does continuous sampling recover control? Uniform transverse regularity in $s$ rules out arbitrarily thin boundary layers. For $(a,b)=(0,1)$, denote the matched endpoints by $s_{\mathrm{E}}=0$ and $s_{\mathrm{L}}=1$, and define
+\[
+  g_I(s)^2=\int_0^1\E\en{R_I(Z_t,r,t)}\,d\Delta,\qquad
+  p_I(h)=\Pr(|s-s_I|\le h).
+\]
+Let $\tau_I=|\sqrt{B_I}-g_I(s_I)|$ denote the root-mean-square residual discrepancy on the matched boundary.
+
+\begin{corollary}[Near-boundary mass control]
+\label{cor:mass}
+Under the assumptions of Proposition~\ref{prop:bound}, if $|g_I(s)-g_I(s_I)|\le H|s-s_I|^\gamma$ for some $H>0$ and $\gamma\in(0,1]$, then for every $h\in(0,1]$ with $p_I(h)>0$,
+\begin{equation}
+  \sqrt{M}\le \sqrt{C_I}\left(\sqrt{\frac{2J_I}{p_I(h)}}+Hh^\gamma+\tau_I\right).
+  \label{eq:strip}
+\end{equation}
+\end{corollary}
+When $\tau_I=0$ and $p_I(h)\ge c_0 h^\kappa$, balancing the first two terms yields the upper bound $M=O(J_I^{2\gamma/(2\gamma+\kappa)})$. For $\gamma=1$ near $s=0$, the bound is $O(J_{\mathrm{E}}^{2/3})$ for $\mathrm{Beta}(1,5)$ ($\kappa=1$) and weakens to $O(J_{\mathrm{E}}^{2/7})$ for $\mathrm{Beta}(5,1)$ ($\kappa=5$). The roles reverse near $s=1$.
+
+The bounds identify which residuals control target error. We next test whether the corresponding paths also give the most accurate trained models.

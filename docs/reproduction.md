@@ -147,25 +147,23 @@ Use a new workspace for a changed training recipe. For a custom sampler, modify 
 
 The report multiplies some MSE values by 1,000 for display. The CSVs retain the unscaled values. Confidence intervals use paired training seeds with fixed evaluation inputs.
 
-## 4. Regenerate the figures and report
+## 4. Build the final report
 
-Install NumPy and Matplotlib from the requirements above. For the PDF, install a TeX distribution with pdfLaTeX and BibTeX.
+The [final report](report.pdf) uses the LaTeX source, figures, and table fragments in [paper/final](../paper/final). With a TeX distribution providing pdfLaTeX and BibTeX, run these commands from the repository root.
 
 ```bash
-python src/render.py
-python paper/plots.py
-cd paper
-pdflatex -halt-on-error main.tex
+cd paper/final
+pdflatex -interaction=nonstopmode -halt-on-error main.tex
 bibtex main
-pdflatex -halt-on-error main.tex
-pdflatex -halt-on-error main.tex
+pdflatex -interaction=nonstopmode -halt-on-error main.tex
+pdflatex -interaction=nonstopmode -halt-on-error main.tex
 ```
 
-The first command rebuilds the offline lab, the time geometry diagram, the GMM and CIFAR-10 comparisons and the diagnostic panels. The second builds the paper figures and table fragments from the public results. The typeset output is `paper/main.pdf`. The distributed [paper](report.pdf) and [slides](slides.pdf) can be read without TeX.
+The compiled file is `paper/final/main.pdf`.
 
-## Regenerate the figures and verify the follow-up tables
+## 5. Regenerate the companion figures and lab
 
-From the repository root, install NumPy and Matplotlib and run:
+From the repository root, with NumPy and Matplotlib installed:
 
 ```bash
 python src/verify.py --all --followup
@@ -173,16 +171,6 @@ python src/render.py
 python paper/plots.py
 ```
 
-The first command replays the 288 original GMM checkpoints and checks the follow-up snapshot checksums, target relocation contrasts, LMD term closure and paired CIFAR-10 tables. The second regenerates the homepage artwork and offline Lab. The third regenerates the report figures and TeX tables. Both figure commands use the published arrays and tables and run on CPU.
+The verification command replays the archived GMM weights and checks the follow-up result tables. The rendering commands build the companion graphics and offline lab under `docs/` and the earlier manuscript's figures and table fragments under `paper/`. The final report uses the included assets under `paper/final/`.
 
-To build the LaTeX report with a TeX distribution containing the packages in `paper/main.tex`:
-
-```bash
-cd paper
-pdflatex -interaction=nonstopmode -halt-on-error main.tex
-bibtex main
-pdflatex -interaction=nonstopmode -halt-on-error main.tex
-pdflatex -interaction=nonstopmode -halt-on-error main.tex
-```
-
-The [experiment index](../results/README.md) gives the sample counts and distinguishes the original training states from follow-up result records.
+The [experiment index](../results/README.md) describes the evaluation sample counts and links to the result snapshots.

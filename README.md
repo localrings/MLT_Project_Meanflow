@@ -2,55 +2,113 @@
 
 [Report](docs/report.pdf) · [Slides](docs/slides.pdf) · [Interactive Lab](https://github.com/localrings/MLT_Project_Meanflow/raw/refs/heads/main/docs/lab.html) · [Checkpoints](https://github.com/localrings/MLT_Project_Meanflow/releases/tag/training-states-v1) · [Reproduction](docs/reproduction.md)
 
-## Overview
+A one-step generative model must approximate the entire flow from noise to data in a single evaluation, yet it learns from training intervals of many different lengths and locations. Which intervals should we sample?
 
-With interval durations held fixed, Eulerian map distillation (EMD) favours training intervals that share the query destination. Lagrangian map distillation (LMD) favours intervals that share its source. The Data/Noise contrast reverses in eight of eight Gaussian mixture seeds and three of three CIFAR-10 seeds. On the mixture, the preferred training path moves with the target interval.
+We study time sampling in flow map distillation using the MeanFlow parameterization and a fixed teacher. Eulerian map distillation (EMD) and Lagrangian map distillation (LMD) characterize the same exact flow map, but their errors propagate along different paths. Through mathematical analysis and experiments on an eight-component Gaussian mixture (GMM) and CIFAR-10, we investigate how these paths inform the choice of training intervals.
 
-![One-step generation from all ten GMM students and the teacher](docs/samples.png)
+![One-step samples from all five training samplers under both objectives, with a shared teacher reference](docs/samples.png)
 
-*Shared noise at 10k updates, shown for seed 0. Scores are per-coordinate Map MSE over 4,096 inputs.*
+*GMM, one student evaluation, 10k training updates, seed 0. Map MSE is measured over 4,096 shared inputs.*
+
+## Key findings
+
+- **Objective-dependent sampling.** With the duration distribution held fixed, EMD and LMD favour opposite ends of the time domain.
+- **Target-aligned error propagation.** The residual propagation path changes with the target interval. We analyse how sampling support and coverage control map error and verify the predicted paths on interior targets.
+- **Sampling and inference trade-offs.** Controlled reallocation supports the benefit of targeting the propagation path. The preferred sampler also depends on the number of student evaluations and whether accuracy is measured by Map MSE or FID.
 
 ## Method
 
-![Five location distributions, fixed duration, and the propagation paths for an interior target interval](docs/geometry.png)
+![Five interval-location distributions, fixed-duration sampling, and Eulerian and Lagrangian residual propagation for an interior target](docs/geometry.png)
 
-With duration $\Delta=t-r$, set $r=(1-\Delta)s$ and $t=r+\Delta$. Data and Noise put point mass at $s=0$ and $s=1$. Beta-left, Uniform and Beta-right use continuous distributions over $s$. The five policies share the duration law and diagonal probability. For a query $(a,b)$, the Eulerian residual accumulates along $r=a$ on the teacher trajectory. The Lagrangian residual acts along $t=b$, where the predicted destination feeds back into the velocity field.
+For a flow from noise at $t=1$ to data at $r=0$, the student represents the map from source time $t$ to destination time $r$ by an average velocity:
 
-## Sampling comparison
+$$
+\widehat{\Phi}_{r,t}(z)=z-(t-r)u_\theta(z,r,t).
+$$
 
-![Paired one-step error for five samplers under EMD and LMD on GMM and CIFAR-10](docs/sampling_comparison.png)
+To isolate interval location from duration, we sample the duration $\Delta=t-r$ independently of the normalized location $s$:
 
-*10k updates. Thin lines connect results from the same seed and thick lines give arithmetic means. The panels share a log scale. GMM uses eight seeds and 4,096 inputs. CIFAR-10 uses three seeds and 128 inputs.*
+$$
+r=(1-\Delta)s,\qquad t=r+\Delta.
+$$
 
-GMM LMD is nonmonotonic across samplers. Beta-left has higher mean error than Data.
+We compare Data ($s=0$), Beta-left ($\operatorname{Beta}(1,5)$), Uniform, Beta-right ($\operatorname{Beta}(5,1)$) and Noise ($s=1$), with the same duration distribution and 50% diagonal sampling probability. Students are trained by minimizing the full squared EMD or LMD residual with a frozen teacher.
 
-[View all ten CIFAR-10 students on four shared noise inputs](docs/cifar10.png). The sample grid uses the published seed-0 predictions at 10k.
+### Error propagation
 
-## Mechanism
+For a target interval $(a,b)$, let $e_{a,b}=\widehat{\Phi}_{a,b}(z_b)-z_a$, where $z_t$ follows the teacher trajectory. The two differential identities give distinct error representations:
 
-![Mean Map MSE for three interior targets and six training paths under each objective](docs/target_relocation.png)
+**EMD — fixed destination**
 
-For each interior target, the best average training path fixes the destination for EMD and the source for LMD. The paired comparison between the two matched paths has the predicted sign for all eight seeds at 10k and 50k. The green outline marks the lowest mean error for each target.
+$$
+e_{a,b}=-\int_a^b R_E(z_t,a,t)\,dt.
+$$
 
-[View the matched-versus-uniform intervention and LMD decomposition](docs/mechanism.png). In the original GMM intervention, replacing 10% of off-diagonal draws from Noise with Data lowered EMD Map MSE by 45.8% relative to uniform replacement. In the corresponding LMD experiment, boundary residual energy fell in eight of eight pairs and endpoint MSE fell in five. The same-trajectory decomposition reports the contributions of the integrated residual, velocity feedback, and their cross term.
+**LMD — fixed source**
 
-## Inference budget
+$$
+\|e_{a,b}\|\leq\int_a^b e^{L(r-a)}\|R_L(z_b,r,b)\|\,dr,
+$$
 
-[View the complete EMD/LMD × Map MSE/FID comparison](docs/inference_budget.png). At 10k training updates, the lowest mean EMD Map MSE shifts from Data at one call to Beta-left at two and Uniform at four and eight. EMD Noise has the lowest mean FID at four and eight calls.
+where $L$ is a spatial Lipschitz constant for the teacher velocity. The predicted destination enters the LMD velocity evaluation, introducing a feedback term.
+
+These paths suggest supervising intervals that share the relevant endpoint of the target map. The [report](docs/report.pdf) develops the error identities, identifiability analysis and stability bounds for sampling on or near these paths.
+
+## Results
+
+### Sampling preference
+
+![One-step Map MSE for all five samplers under EMD and LMD on GMM and CIFAR-10](docs/sampling_comparison.png)
+
+*10k updates, eight GMM seeds and three CIFAR-10 seeds. Thin lines connect paired runs; thick lines show arithmetic means. Per-coordinate Map MSE uses 4,096 GMM or 128 CIFAR-10 inputs.*
+
+EMD achieves its lowest mean one-step Map MSE with Data sampling, while LMD achieves its lowest with Noise sampling, on both datasets at 10k updates. The Data–Noise preference reverses in all eight GMM seeds and all three CIFAR-10 seeds, and persists in the GMM at 50k updates.
+
+[View the CIFAR-10 generated samples for both objectives and all five samplers](docs/cifar10.png) · [Per-seed results](results/README.md)
+
+### Moving the target interval
+
+![Mean Map MSE for three interior target intervals and six training paths](docs/target_relocation.png)
+
+*GMM, 10k updates, eight seeds. For target $(a_i,b_i)$, $R_i$ fixes the destination at $a_i$ and $T_i$ fixes the source at $b_i$. Outlines indicate the lowest mean error in each row.*
+
+When the target interval moves into the interior of the time triangle, the best mean training path follows the target: $R_i$ for EMD and $T_i$ for LMD. The paired path contrast has the predicted direction in all eight seeds at both 10k and 50k updates, after averaging the three targets within each seed.
+
+### Controlled sampling interventions
+
+Starting from the mismatched boundary, we reallocate the same fraction of off-diagonal intervals either to the matched boundary or to uniform locations, keeping the duration and replacement mask fixed.
+
+- **EMD:** reallocating 10% to Data reduces mean one-step Map MSE by **45.8%** relative to uniform replacement on the GMM, with improvement in all eight seeds.
+- **LMD:** the corresponding reallocation to Noise reduces boundary residual energy in all eight seeds, but improves Map MSE in five. Decomposing the error along the same trajectories reveals how velocity feedback and its interaction with the integrated residual contribute to this difference.
+
+[View the dose-response and LMD error decomposition](docs/mechanism.png) · [Additional sampling interventions](results/README.md)
+
+### Inference budget
+
+![CIFAR-10 comparison of Map MSE and FID across one, two, four and eight student evaluations for both objectives and all five samplers](docs/inference_budget.png)
+
+*Three seeds at 10k training updates. Map MSE uses 128 shared inputs; FID uses 5,000 generated images.*
+
+For EMD, the lowest mean Map MSE shifts from Data at one evaluation to Beta-left at two and Uniform at four and eight. For LMD, Noise retains the lowest mean Map MSE across all four budgets.
+
+The FID ranking differs: EMD Noise achieves the lowest mean FID at four and eight evaluations, while LMD Beta-right achieves the lowest mean FID from two to eight. A sampler that reproduces individual teacher outputs most accurately need not yield the best distributional fidelity.
 
 ## Interactive Lab
 
-[Download the offline Lab](https://github.com/localrings/MLT_Project_Meanflow/raw/refs/heads/main/docs/lab.html) and open it in a browser. The default grid shows the teacher and all five samplers on the same inputs. Change the objective, seed or training budget, or switch to paired comparison and reallocation.
+[Download the offline Lab](https://github.com/localrings/MLT_Project_Meanflow/raw/refs/heads/main/docs/lab.html) and open it in a browser. Compare all five sampling strategies on shared noise inputs, switch between EMD and LMD, change the training seed or budget, and explore the reallocation experiment. No installation or GPU is required.
 
 ## Reproduction
 
-From the repository root, with Python and NumPy available:
+Replay the 288 published GMM checkpoints on CPU and verify the follow-up result tables:
 
 ```bash
+git clone https://github.com/localrings/MLT_Project_Meanflow.git
+cd MLT_Project_Meanflow
+python -m pip install numpy==1.26.4
 python src/verify.py --all --followup
 ```
 
-This replays 288 published GMM students on CPU and checks the follow-up result tables. [Experiment index](results/README.md) links to per-seed data and metric definitions. [Training and restoration](docs/reproduction.md) covers assets, trainer commands and checkpoint continuation. The latest result snapshot provides tables and run records. The checkpoint release covers the historical runs.
+The offline replay works with Python 3.10 or 3.11. See the [reproduction guide](docs/reproduction.md) for training and checkpoint restoration, and the [experiment index](results/README.md) for the full paired results, protocols and metric definitions.
 
 ## References
 

@@ -50,5 +50,3 @@ pdflatex main.tex && bibtex main && pdflatex main.tex && pdflatex main.tex
 The build writes `report/main.pdf`. The [earlier manuscript](archive/paper/) is archived separately.
 
 </details>
-
-[Rui Li](https://github.com/localrings) · [Citation](CITATION.cff)

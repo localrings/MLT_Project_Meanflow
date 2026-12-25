@@ -2,9 +2,7 @@
 
 [Report](docs/report.pdf) · [Slides](docs/slides.pdf) · [Interactive Lab](https://github.com/localrings/MLT_Project_Meanflow/raw/refs/heads/main/docs/lab.html) · [Checkpoints](https://github.com/localrings/MLT_Project_Meanflow/releases/tag/training-states-v1) · [Reproduction](docs/reproduction.md)
 
-A one-step generative model must approximate the entire flow from noise to data in a single evaluation, yet it learns from training intervals of many different lengths and locations. Which intervals should we sample?
-
-We study time sampling in flow map distillation using the MeanFlow parameterization and a fixed teacher. Eulerian map distillation (EMD) and Lagrangian map distillation (LMD) characterize the same exact flow map, but their errors propagate along different paths. Through mathematical analysis and experiments on an eight-component Gaussian mixture (GMM) and CIFAR-10, we investigate how these paths inform the choice of training intervals.
+Which training intervals matter most for one-step generation? We study time sampling in flow map distillation using the MeanFlow parameterization and a fixed teacher. Eulerian (EMD) and Lagrangian (LMD) map distillation characterize the same exact flow map, but their errors propagate along different paths. We analyse these paths and test their sampling implications on an eight-component Gaussian mixture (GMM) and CIFAR-10.
 
 ![One-step samples from all five training samplers under both objectives, with a shared teacher reference](docs/samples.png)
 
@@ -12,21 +10,21 @@ We study time sampling in flow map distillation using the MeanFlow parameterizat
 
 ## Key findings
 
-- **Objective-dependent sampling.** With the duration distribution held fixed, EMD and LMD favour opposite ends of the time domain.
-- **Target-aligned error propagation.** The residual propagation path changes with the target interval. We analyse how sampling support and coverage control map error and verify the predicted paths on interior targets.
-- **Sampling and inference trade-offs.** Controlled reallocation supports the benefit of targeting the propagation path. The preferred sampler also depends on the number of student evaluations and whether accuracy is measured by Map MSE or FID.
+- **Objective-dependent sampling.** Holding interval duration distributions fixed reveals opposing sampling preferences under EMD and LMD.
+- **Target-aligned error propagation.** We analyse identifiability and stability under restricted sampling and verify the predicted paths by moving the target interval.
+- **Sampling and inference trade-offs.** Controlled reallocation tests targeted supervision; sampler rankings vary with inference budget and evaluation metric.
 
 ## Method
 
 ![Five interval-location distributions, fixed-duration sampling, and Eulerian and Lagrangian residual propagation for an interior target](docs/geometry.png)
 
-For a flow from noise at $t=1$ to data at $r=0$, the student represents the map from source time $t$ to destination time $r$ by an average velocity:
+The student maps a state from source time $t$ to destination time $r$, with noise at time 1 and data at time 0:
 
 $$
 \widehat{\Phi}_{r,t}(z)=z-(t-r)u_\theta(z,r,t).
 $$
 
-To isolate interval location from duration, we sample the duration $\Delta=t-r$ independently of the normalized location $s$:
+We decouple interval duration $\Delta=t-r$ from normalized location $s$:
 
 $$
 r=(1-\Delta)s,\qquad t=r+\Delta.
@@ -50,9 +48,7 @@ $$
 \|e_{a,b}\|\leq\int_a^b e^{L(r-a)}\|R_L(z_b,r,b)\|\,dr,
 $$
 
-where $L$ is a spatial Lipschitz constant for the teacher velocity. The predicted destination enters the LMD velocity evaluation, introducing a feedback term.
-
-These paths suggest supervising intervals that share the relevant endpoint of the target map. The [report](docs/report.pdf) develops the error identities, identifiability analysis and stability bounds for sampling on or near these paths.
+where $L$ is a spatial Lipschitz constant for the teacher velocity. The LMD velocity evaluation also depends on the predicted destination, introducing feedback. See the [report](docs/report.pdf) for the derivations and stability bounds.
 
 ## Results
 
@@ -72,7 +68,7 @@ EMD achieves its lowest mean one-step Map MSE with Data sampling, while LMD achi
 
 *GMM, 10k updates, eight seeds. For target $(a_i,b_i)$, $R_i$ fixes the destination at $a_i$ and $T_i$ fixes the source at $b_i$. Outlines indicate the lowest mean error in each row.*
 
-When the target interval moves into the interior of the time triangle, the best mean training path follows the target: $R_i$ for EMD and $T_i$ for LMD. The paired path contrast has the predicted direction in all eight seeds at both 10k and 50k updates, after averaging the three targets within each seed.
+The lowest mean error follows the target: $R_i$ for EMD and $T_i$ for LMD. Averaged across the three targets within each seed, the paired path contrast agrees with the prediction in all eight seeds at 10k and 50k updates.
 
 ### Controlled sampling interventions
 
@@ -95,7 +91,7 @@ The FID ranking differs: EMD Noise achieves the lowest mean FID at four and eigh
 
 ## Interactive Lab
 
-[Download the offline Lab](https://github.com/localrings/MLT_Project_Meanflow/raw/refs/heads/main/docs/lab.html) and open it in a browser. Compare all five sampling strategies on shared noise inputs, switch between EMD and LMD, change the training seed or budget, and explore the reallocation experiment. No installation or GPU is required.
+[Download the offline Lab](https://github.com/localrings/MLT_Project_Meanflow/raw/refs/heads/main/docs/lab.html) and open it in a browser to compare samplers, objectives, seeds, training budgets and reallocation effects on shared noise inputs. No installation or GPU is required.
 
 ## Reproduction
 

@@ -48,6 +48,7 @@
 \setlength{\belowdisplayskip}{9pt plus 2pt minus 2pt}
 \setlength{\emergencystretch}{1em}
 \begin{document}
+\hypersetup{pageanchor=false}
 \begin{titlepage}
 \noindent{\large\color{mlt-blue}\sffamily MACHINE LEARNING THEORY \hfill FALL 2026}\par
 \vspace{0.35cm}\hrule
@@ -61,11 +62,12 @@
 \noindent{\large\bfseries localrings}\par
 \vspace{.2cm}\noindent\href{https://github.com/localrings/MLT_Project_Meanflow}{github.com/localrings/MLT\_Project\_Meanflow}
 \end{titlepage}
+\hypersetup{pageanchor=true}
 
 
 
 \begin{abstract}
-Eulerian and Lagrangian distillation characterise the same flow map, but their one-step errors depend on residuals along different boundaries of the time domain. We vary the location of training intervals while keeping the duration distribution fixed. Eulerian distillation favours intervals ending at data, whereas Lagrangian distillation favours intervals starting at noise. This reversal holds for all eight paired seeds on a Gaussian mixture and all three on CIFAR-10. On the mixture, reallocating 10\% of nonzero-duration intervals from the noise boundary to the data boundary reduces Eulerian mean squared error by 45.8\% relative to uniform reallocation. For Lagrangian distillation, the 95\% confidence interval for the corresponding difference includes zero. On CIFAR-10, sampling the data boundary directly gives lower one-step Eulerian error, while sampling from a continuous distribution concentrated near that boundary gives lower two-step error.
+Eulerian and Lagrangian distillation characterise the same flow map, but their one-step errors depend on residuals along different boundaries of the time domain. We vary the location of training intervals while keeping the duration distribution fixed. Eulerian distillation favours intervals ending at data, whereas Lagrangian distillation favours intervals starting at noise. This reversal holds for all eight paired seeds on a Gaussian mixture and all three on CIFAR-10. Moving the query into the interior of the time triangle shifts the preferred training path to the new destination for Eulerian distillation and to the new source for Lagrangian distillation. On the mixture, reallocating 10\% of nonzero-duration intervals from the noise boundary to the data boundary reduces Eulerian mean squared error by 45.8\% relative to uniform reallocation. For Lagrangian distillation, boundary residual energy fell in eight of eight pairs while endpoint error fell in five. A same-trajectory decomposition quantifies the integrated residual, velocity feedback and their cross term. On CIFAR-10, sampling the data boundary directly gives lower one-step Eulerian error, while sampling from a continuous distribution concentrated near that boundary gives lower two-step error.
 \end{abstract}
 
 \section{Introduction}
@@ -73,7 +75,7 @@ Flow map distillation trains a student network to approximate the transport indu
 
 MeanFlow~\cite[Table~1a,d]{meanflow} represents displacement through an average velocity and reports sensitivity to the distribution of the two times defining an interval. It draws the times independently and then orders them, so varying their distribution generally changes both duration and location. Flow map matching~\cite{boffi} provides two differential identities for the same transport. The Eulerian identity varies the source time at a fixed destination, whereas the Lagrangian identity varies the destination time at a fixed source.
 
-We isolate the effect of interval location by fixing the duration distribution and using the same parameterisation for both objectives. We show that the error of the full map depends on residuals along different boundaries of the time domain. Even a continuous sampling distribution with full support can leave this error uncontrolled. A paired intervention on a Gaussian mixture separates the gain from targeting the predicted boundary from the gain due to broader coverage. On CIFAR-10, we examine whether the same preference holds for intermediate maps and their compositions.
+We isolate the effect of interval location by fixing the duration distribution and using the same parameterisation for both objectives. We show that the error of the full map depends on residuals along different boundaries of the time domain. Even a continuous sampling distribution with full support can leave this error uncontrolled. A paired intervention on a Gaussian mixture separates the gain from targeting the predicted boundary from the gain due to broader coverage. We then move the target interval to test whether the preferred path shifts with the query. On CIFAR-10, we examine how the rankings change across inference budgets and evaluation metrics.
 
 \section{Flow map distillation}
 \label{sec:setup}
@@ -117,7 +119,7 @@ At fixed duration $\Delta$, the admissible destinations form the interval $[0,1-
 \end{equation}
 The choices $s=0$ and $s=1$ give the boundaries $r=0$ (\emph{Data}) and $t=1$ (\emph{Noise}), respectively. For every duration, the two resulting time pairs are equidistant from $(0,1)$ in the $(r,t)$ plane (Figure~\ref{fig:geometry}).
 
-\fig{geometry}{.91}{Time pairs $(r,t)$ with destination $r$ on the horizontal axis and source $t$ on the vertical axis. The dashed segment fixes $\Delta=0.4$. The arrows trace the Eulerian and Lagrangian paths from the identity map on the diagonal to the one-step map at $(0,1)$.}{fig:geometry}
+\fig{geometry}{.91}{Time pairs $(r,t)$ with destination $r$ on the horizontal axis and source $t$ on the vertical axis. The dashed segment fixes $\Delta=0.4$. The arrows trace the fixed-destination and fixed-source paths from the diagonal to a general query $(a,b)$. Arrows for the point masses distinguish them from continuous densities.}{fig:geometry}
 
 For each objective $I\in\{\mathrm E,\mathrm L\}$ we minimise $J_I=\E\en{R_I(Z_t,r,t)}$, where $\en{a}=d^{-1}\sum_{j=1}^d a_j^2$. With probability $1/2$, we sample $r=t\sim U(0,1)$. Both residuals then equal $u_\theta(Z_t,t,t)-v(Z_t,t)$. Otherwise, we sample $\Delta\sim U(0,1)$ independently of $s$.
 
@@ -156,6 +158,14 @@ The Lipschitz condition implies
 \]
 Backward Gr\"onwall gives~\eqref{eq:stability} at $r=0$. The bounds on $M$ follow by Cauchy--Schwarz in time and expectation over $z_1$.
 \end{proof}
+
+\paragraph{General query interval.}
+For a query $(a,b)$ on a teacher trajectory, write $e_{a,b}=\Ph_{a,b}(z_b)-z_a$. Restricting the same argument to $[a,b]$ gives
+\begin{align}
+ e_{a,b}&=-\int_a^b \RE(z_t,a,t)\,dt,\\
+ \normd{e_{a,b}}&\le\int_a^b e^{L(r-a)}\normd{\RL(z_b,r,b)}\,dr,
+\end{align}
+for the Eulerian and Lagrangian residuals respectively. The paths start at the identity on the diagonal. The Eulerian path fixes $r=a$ and the Lagrangian path fixes $t=b$. This provides a prediction about which intervals to supervise when the target moves.
 
 The \emph{matched boundary} is the edge along which the residual controls $M$, namely $r=0$ for EMD and $t=1$ for LMD. The derivative is tangent to this edge, and the diagonal condition fixes the initial map. On the opposite edge a change in the map can be offset by its normal derivative without altering the sampled residuals (Proposition~\ref{prop:null}).
 

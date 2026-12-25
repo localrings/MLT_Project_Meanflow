@@ -60,12 +60,7 @@ If $\tau_I=0$ and $p_I(h)\ge b h^\kappa$ for small $h$, choosing $h=J_I^{1/(2\ga
 \section{Residual diagnostics}\label{app:checks}
 \textbf{Eulerian identity.} We evaluated~\eqref{eq:signed} on 16 fixed teacher paths for each of the 15 CIFAR-10 EMD models. Writing $Q_m$ for the trapezoidal approximation of the signed integral and $e$ for the stacked vector of measured endpoint errors, we computed $\|Q_m-e\|_2/\|e\|_2$. The discrepancy ranged from 2.38\% to 30.20\% with 40 trapezoidal subintervals and from 0.026\% to 0.075\% with 640. The quadrature results confirm the signed identity numerically on the sampled trajectories.
 
-\textbf{Lagrangian feedback.} At 10\% replacement on the GMM, two large paired MSE reductions of 0.226 and 0.200 contribute heavily to the mean. The median paired difference is $-0.0225$. Integrating the dynamics in Proposition~\ref{prop:bound} gives $e(0)=U+V$, where
-\[
- U=-\int_0^1\RL(z_1,r,1)\,dr,\qquad
- V=-\int_0^1\big[v(z_r+e(r),r)-v(z_r,r)\big]\,dr .
-\]
-The mean $\E\en{U}$ on 256 paths fell from 0.0512 under Uniform replacement to 0.0279 under matched replacement, with reductions in all eight pairs. Endpoint error on 4,096 inputs fell in five pairs. Evaluating both terms on identical inputs would give the change $\en{U+V}-\en{U}=\en{V}+2U^\top V/d$ for each trajectory. Its sign distinguishes amplification from cancellation along that trajectory. The current measurements do not determine this sign.
+\textbf{Lagrangian feedback.} In the historical 10\% intervention table, the median paired MSE difference is $-0.0225$. Two pairs contribute reductions of 0.226 and 0.200. For the same-input follow-up, Figure~\ref{fig:dose} integrates $U$ and $V$ independently. The archive reports the decomposition for both 256 and 4,096 paths and for 128 and 256 subintervals. For a trajectory, the feedback changes squared endpoint error by $\en{V}+2U^\top V/d$ relative to the integrated residual alone.
 
 \clearpage
 \section{Training and evaluation protocol}\label{app:protocol}

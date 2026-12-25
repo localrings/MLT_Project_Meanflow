@@ -12,11 +12,18 @@ For each seed we estimate the change in MSE from Data to Noise and the interacti
 \end{equation}
 The boundary argument predicts opposite signs, $D_{\rm E}>0$ and $D_{\rm L}<0$, a stronger requirement than $A>0$ alone.
 
-\fig{interaction}{.90}{Paired one-step MSE after 10,000 updates. Thin lines connect runs with the same seed and objective. Symbols denote arithmetic means. Each panel uses a separate logarithmic scale.}{fig:interaction}
+\fig{sampling_comparison}{.98}{Paired one-step Map MSE for all five samplers at 10,000 updates. Thin lines connect runs with the same seed and objective. Symbols denote arithmetic means. The panels share a logarithmic scale.}{fig:interaction}
 
 The reversal occurred in all eight GMM seeds and all three CIFAR-10 seeds (Figure~\ref{fig:interaction}). On the GMM, the mean contrasts were $+1.0927$ for EMD and $-0.4432$ for LMD, yielding an interaction of 1.536 (95\% CI $[1.404,1.668]$). On CIFAR-10, the corresponding contrasts were $+0.2186$ and $-0.2277$, with an interaction of 0.446 ($[0.408,0.484]$). For both objectives on both datasets, the matched-boundary sampler achieved the lowest mean one-step error among the five sampling distributions (Table~\ref{tab:endpoint}).
 
 At 50,000 updates, all eight GMM seeds still showed the reversal. The mean change in $A$ was $-0.0013$ ($[-0.0704,0.0678]$), although the relative ranking of Noise and Beta-right for LMD was less stable (Appendix~\ref{app:budget}).
+
+\subsection{Moving the query inside the time triangle}
+We consider $(a,b)=(0.1,0.7),(0.2,0.8),(0.3,0.9)$ on the GMM. All six training paths share $\Delta\sim U(0,0.6)$ on the off-diagonal draws. For target $i$, $R_i$ fixes the destination at $a_i$ and $T_i$ fixes the source at $b_i$. We evaluate every model on all three target maps with 4,096 common teacher trajectories. The input is the teacher state at $b_i$.
+
+\fig{target_relocation}{.98}{Mean Map MSE for moving the target interval, at 10,000 updates and eight seeds. Green outlines show the lowest mean error for each target. The two panels use a common logarithmic colour scale.}{fig:targets}
+
+At 10,000 updates, the exact matched path has the lowest mean error for each target and objective (Figure~\ref{fig:targets}). Averaging the three $T_i-R_i$ error differences within each seed gives a positive contrast for EMD and a negative contrast for LMD in all eight pairs, at both 10,000 and 50,000 updates. For 10,000 updates the mean contrasts are $+0.244$ for EMD and $-0.822$ for LMD.
 
 \subsection{Controlled boundary reallocation}
 Broader temporal coverage alone might improve a student trained on the less favourable boundary. To measure the additional benefit of targeting the matched boundary, we reallocated a fraction $\alpha$ of off-diagonal intervals in two paired GMM conditions. Both used the same replacement mask and interval durations. The two sampling distributions take the form
@@ -27,7 +34,7 @@ Broader temporal coverage alone might improve a student trained on the less favo
 \end{equation}
 The baseline was Noise for EMD and Data for LMD. We reused the original runs at $\alpha=0$ and $\alpha=1$ and trained 128 additional models at $\alpha\in\{0.05,0.10,0.20,0.50\}$ under the original protocol. We estimated $B_I$ on 256 common teacher trajectories by trapezoidal integration over 256 subintervals.
 
-\fig{dose}{.91}{GMM intervention. Each point gives the mean within-seed difference in one-step MSE between matched and uniform replacement. Bars show pointwise 95\% CIs. Negative differences favour the matched boundary. The horizontal scales differ by a factor of ten.}{fig:dose}
+\fig{mechanism}{.98}{Matched minus Uniform replacement on the GMM. A and B show paired mean Map MSE differences and pointwise 95\% CIs. C and D use 4,096 common trajectories at 10\% replacement. Diamonds in D mark the observed endpoint MSE differences. All energies and inner products are normalised per coordinate.}{fig:dose}
 
 For EMD, replacing 10\% of off-diagonal draws (5\% of all examples in expectation) with uniform locations reduced mean MSE from 1.10129 to 0.04369. Assigning those intervals to Data instead gave an MSE of 0.02369, 45.8\% below the Uniform control. Both boundary energy and MSE fell in all eight pairs (Table~\ref{tab:dose}). Data yielded lower mean MSE at every nonzero replacement fraction (Figure~\ref{fig:dose}).
 
@@ -49,6 +56,17 @@ LMD & $M$ & 0.05499 & 0.12370 & $-0.0687\,[-0.1506,0.0132]$ & 5/8\\
 \end{table}
 
 For LMD at 10\%, boundary energy fell in every pair, but MSE improved in only five. The CI for the MSE contrast included zero despite a larger mean reduction than for EMD. At 20\%, 50\% and 100\% replacement the pointwise intervals excluded zero.
+
+\subsection{Lagrangian feedback on shared trajectories}
+For LMD, let $y_r=\Ph_{r,1}(z_1)$ and decompose $e=y_0-z_0=U+V$, with
+\[
+ U=-\int_0^1\RL(z_1,r,1)\,dr,
+ \qquad
+ V=-\int_0^1 [v(y_r,r)-v(z_r,r)]\,dr.
+\]
+We independently integrate $U$ and $V$ on 4,096 shared trajectories with 256 trapezoidal subintervals. Then $M=\E\en{U}+\E\en{V}+2\E\langle U,V\rangle/d$, where $d$ is the state dimension. The relative vector closure error is below $10^{-3}$ for all 16 evaluated models.
+
+The matched replacement reduces both $B_L$ and $\E\en{U}$ in all eight seeds. Velocity-feedback energy falls in six pairs and the endpoint MSE falls in five. The mean changes in the three terms of $M$ are $-0.0208$, $-0.0468$ and $-0.0011$ respectively. Figure~\ref{fig:dose} shows that the contributions differ across seeds.
 
 \subsection{Intermediate maps and two-step composition}
 Shorter intervals change the path along which residuals accumulate. On CIFAR-10 we compared each matched-boundary sampler with the Beta distribution concentrated near that boundary. We evaluated $\E\en{\Ph_{r,t}(z_t)-z_r}$ on a grid of spacing 0.1. Starting from teacher states on 256 shared trajectories isolates the local error at each time pair.
@@ -74,19 +92,19 @@ In the interior, Beta-left improved on Data at 31 of 36 grid points for EMD and 
 
 Better interior accuracy need not imply a more accurate composition. Two equal steps query $(0.5,1)$ and $(0,0.5)$, one point on each boundary, and the second call uses a student prediction as input. We therefore evaluated $\Ph_{0,0.5}\circ\Ph_{0.5,1}$ directly. For EMD, Beta-left outperformed Data after two steps in all three seeds. The change from Data to Beta-left increased one-step MSE by 0.00144 but reduced two-step MSE by 0.01011 (95\% CI for the two-step difference $[-0.01431,-0.00591]$). For LMD, Noise retained its advantage over Beta-right in all three seeds.
 
+\fig{inference_budget}{.98}{CIFAR-10 Map MSE and FID-5K across inference budgets for both objectives and all five samplers. Each point is the mean over three seeds at 10,000 training updates. Map MSE is computed on 128 shared inputs.}{fig:inference}
+
+Across the full sweep, EMD's lowest mean Map MSE occurs under Data at one evaluation, Beta-left at two, and Uniform at four and eight. EMD Noise records the lowest mean FID at four and eight evaluations. For LMD, Noise retains the lowest mean Map MSE across all four budgets, while Beta-right gives the lowest mean FID from two to eight evaluations.
+
 \FloatBarrier
 \section{Discussion}
-The GMM intervention separates the effect of broader coverage from the benefit of sampling a specific boundary. For EMD, uniform reallocation recovered most of the accuracy lost under Noise. The additional reduction in map error under Data, consistent across all eight seeds at 10\% reallocation, is the strongest evidence that the location of the added intervals matters.
+The interior-target experiment localises the sampling preference to the queried endpoint. The best average path follows the fixed destination for EMD and the fixed source for LMD. In the reallocation experiment, uniform coverage recovers much of the error under Noise sampling for EMD. Targeting Data gives a further improvement in all eight pairs.
 
-For EMD, the negative integral of the residual equals the endpoint error by~\eqref{eq:signed}. On 16 CIFAR-10 trajectories, quadrature with 640 subintervals reproduced this vector to within 0.075\% in relative norm for all 15 EMD models (Appendix~\ref{app:checks}). Boundary energy integrates the squared norm instead, so it misses cancellations across time.
+The signed EMD integral retains cancellation across time. For LMD, the paired decomposition identifies the separate changes in residual energy, feedback and the cross term. The feedback energy accounts for the largest share of the mean endpoint improvement in this intervention. Across seeds its contribution varies, and the direction of the endpoint change can differ from that of the residual alone.
 
-For LMD, the predicted destination also changes the teacher velocity. In the 10\% intervention, the squared norm of the integrated Lagrangian residual fell in all eight pairs, yet map error fell in only five. The velocity term in the error dynamics can amplify or offset the integrated residual. Evaluating both terms on the same trajectories would quantify this effect for each fitted map. The present comparison does not identify the source of the variation across training seeds.
+On CIFAR-10, the 5,000-update EMD intervention lowered one-step Map MSE by 5.7\% relative to uniform replacement, with improvement in all three pairs. The LMD intervention lowered mean one-step Map MSE by 1.3\%, with improvement in two pairs, and increased MSE at two, four and eight evaluations in all three. Both use 5,000 matched inputs. The distinct 10,000-update sweep shows a second trade-off: Beta-left improves EMD one-step FID from 113.84 to 99.71 relative to Data, while Data has lower paired map error.
 
-Map accuracy and distributional fidelity need not agree. On the same 5,000 CIFAR-10 inputs, changing EMD sampling from Data to Beta-left increased paired map error in every seed but reduced mean Fr\'echet Inception Distance (FID)~\cite{fid} from 113.84 to 99.71 (Appendix~\ref{app:fid}). Map error measures how closely the student reproduces each teacher output. FID compares distributions of image features and is insensitive to which input generated each output.
-
-The relative performance of EMD and LMD also depends on the sampling distribution. Boffi et al.~\cite[Figure~4]{boffi} report faster convergence and lower FID for LMD and suggest that the spatial derivative in EMD makes optimisation harder. In our experiments, every EMD model uses this derivative. At 10,000 updates, EMD achieved lower FID than LMD under Data (113.84 versus 353.42) and higher FID under Noise (400.91 versus 203.06). Sampling thus reversed the ranking within our protocol. Differences in teacher, initialisation and training budget limit direct comparison with the earlier study. Our conclusions also concern full-gradient distillation with a fixed teacher. MeanFlow~\cite{meanflow} uses a detached conditional target.
-
-The CIFAR-10 experiments reproduce the endpoint reversal with one teacher and three paired seeds. Extending the GMM intervention to images requires particular attention to the training states. For the analytic GMM, the interpolant and teacher trajectories have the same time marginals, as required by~\eqref{eq:coverage}. For the CIFAR-10 teacher, the two state distributions coincide on the noise boundary because both start from Gaussian noise. Along the data boundary, the source time varies. Repeating the 10\% intervention with interpolated states and with teacher trajectories would reveal how sensitive the gain from targeting this boundary is to the source distribution.
+Boffi et al.~\cite[Figure~4]{boffi} report lower FID for LMD in their setting. With a fixed teacher and full-gradient training, we observe a sampler-dependent ordering at 10,000 updates. EMD has lower one-step FID than LMD under Data (113.84 versus 353.42), while LMD has lower FID under Noise (203.06 versus 400.91). Within the GMM robustness sweep, narrowing the components to standard deviation 0.08 reverses the LMD endpoint contrast relative to the baseline spread of 0.15.
 
 \section{Conclusion}
-With the duration distribution fixed, the differential identity predicts which boundary better supports one-step distillation. The preferred intervals share the destination of the target map for EMD and its source for LMD. For EMD on the GMM, reallocating intervals to the data boundary improved one-step accuracy more than reallocating the same fraction uniformly. On CIFAR-10, sampling the data boundary yields the most accurate one-step Eulerian map, while Beta-left gives a more accurate two-step composition. The relevant training intervals thus depend on both the differential objective and the sequence of maps required at inference.
+With the duration distribution fixed, the differential identity predicts which boundary better supports one-step distillation. The preferred intervals share the destination of the target map for EMD and its source for LMD. For EMD on the GMM, reallocating intervals to the data boundary improved one-step accuracy more than reallocating the same fraction uniformly. On CIFAR-10, sampling the data boundary yields the most accurate one-step Eulerian map, while Beta-left gives a more accurate two-step composition. The preferred paths shift with the target interval, and sampler rankings at inference depend on both the number of calls and the evaluation metric.

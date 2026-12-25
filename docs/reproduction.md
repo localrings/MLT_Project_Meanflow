@@ -162,3 +162,27 @@ pdflatex -halt-on-error main.tex
 ```
 
 The first command rebuilds the offline lab, the time geometry diagram, the GMM and CIFAR-10 comparisons and the diagnostic panels. The second builds the paper figures and table fragments from the public results. The typeset output is `paper/main.pdf`. The distributed [paper](report.pdf) and [slides](slides.pdf) can be read without TeX.
+
+## Regenerate the figures and verify the follow-up tables
+
+From the repository root, install NumPy and Matplotlib and run:
+
+```bash
+python src/verify.py --all --followup
+python src/render.py
+python paper/plots.py
+```
+
+The first command replays the 288 original GMM checkpoints and checks the follow-up snapshot checksums, target relocation contrasts, LMD term closure and paired CIFAR-10 tables. The second regenerates the homepage artwork and offline Lab. The third regenerates the report figures and TeX tables. Both figure commands use the published arrays and tables and run on CPU.
+
+To build the LaTeX report with a TeX distribution containing the packages in `paper/main.tex`:
+
+```bash
+cd paper
+pdflatex -interaction=nonstopmode -halt-on-error main.tex
+bibtex main
+pdflatex -interaction=nonstopmode -halt-on-error main.tex
+pdflatex -interaction=nonstopmode -halt-on-error main.tex
+```
+
+The [experiment index](../results/README.md) gives the sample counts and distinguishes the original training states from follow-up result records.

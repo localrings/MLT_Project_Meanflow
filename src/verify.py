@@ -83,9 +83,79 @@ def report():
             m={s:mean(float(r['map_mse']) for r in v if r['sampler']==s) for s in ('data','beta_left','uniform','beta_right','noise')}
             print('CIFAR EMD',budget,'NFE',k,'lowest MSE',min(m,key=m.get),f'{min(m.values()):.5f}')
 
+FOLLOWUP = 'rerun-2026-12-25'
+OBJECTIVES = ('EMD', 'LMD')
+SAMPLERS = ('data', 'beta_left', 'uniform', 'beta_right', 'noise')
+NFES = (1, 2, 4, 8)
+
+
+def relocation(step):
+    """Return seed-aligned errors keyed by objective, target, and training path."""
+    filename = {10000: 'A_grid.csv', 50000: 'A50_grid.csv'}[step]
+    records = rows(f'{FOLLOWUP}/{filename}')
+    fields = ('objective', 'target', 'path', 'seed')
+    entries = {tuple(r[f] for f in fields): float(r['mse_per_coordinate']) for r in records}
+    expected = {(i, str(t), f'{p}{k}', str(s)) for i in OBJECTIVES
+                for t in range(1, 4) for p in 'RT' for k in range(1, 4) for s in range(8)}
+    assert entries.keys() == expected and len(entries) == len(records)
+    assert all(int(r['step']) == step and r['nfe'] == '1' and r['n'] == '4096' for r in records)
+    assert all(np.isfinite(v) and v > 0 for v in entries.values())
+    return {(i, t, p): np.array([entries[i, str(t), p, str(s)] for s in range(8)])
+            for i in OBJECTIVES for t in range(1, 4) for p in ('R1','R2','R3','T1','T2','T3')}
+
+
+def decomposition():
+    records = [r for r in rows(f'{FOLLOWUP}/C_terms.csv')
+               if r['n'] == '4096' and r['intervals'] == '256']
+    fields = ('M', 'B', 'U2', 'V2', 'cross', 'relative_closure')
+    index = {(r['family'], int(r['seed'])): r for r in records}
+    assert len(records) == len(index) == 16
+    arms = {f: {k: np.array([float(index[f, s][k]) for s in range(8)]) for k in fields}
+            for f in ('boundary', 'interior')}
+    for arm in arms.values():
+        assert np.all(arm['relative_closure'] < 1e-3)
+        np.testing.assert_allclose(arm['M'], arm['U2'] + arm['V2'] + arm['cross'],
+                                   atol=1e-8, rtol=1e-3)
+    return {k: arms['boundary'][k] - arms['interior'][k] for k in fields}
+
+
+def check_followup():
+    directory = ROOT / 'results' / FOLLOWUP
+    for line in (directory / 'SHA256SUMS').read_text().splitlines():
+        digest, name = line.split('  ', 1)
+        if hashlib.sha256((directory / name).read_bytes()).hexdigest() != digest:
+            raise ValueError(f'Follow-up checksum mismatch: {name}')
+    for step in (10000, 50000):
+        table = relocation(step)
+        contrasts = {i: np.mean([table[i,t,f'T{t}'] - table[i,t,f'R{t}']
+                               for t in range(1, 4)], axis=0) for i in OBJECTIVES}
+        saved = rows(f"{FOLLOWUP}/{'A' if step == 10000 else 'A50'}_contrasts.csv")
+        for i, sign in [('EMD', 1), ('LMD', -1)]:
+            archived = sorted((r for r in saved if r['objective'] == i), key=lambda r: int(r['seed']))
+            np.testing.assert_allclose(contrasts[i], [float(r['T-R']) for r in archived])
+            print('Target relocation', step, i, 'predicted direction', sum(sign*contrasts[i] > 0), '/ 8')
+    d = decomposition()
+    print('LMD reallocation, 4096 inputs:', 'energy', sum(d['B'] < 0), '/ 8, map MSE', sum(d['M'] < 0), '/ 8')
+    records = rows(f'{FOLLOWUP}/cifar10_5k_per_seed.csv')
+    index = {(r['arm'], int(r['seed']), int(r['nfe'])): r for r in records}
+    jobs = [(a, s) for a in ('E_target','E_uniform','G_target','G_uniform') for s in range(3)] + [('F1',0)]
+    assert len(records) == 52 and index.keys() == {(a,s,n) for a,s in jobs for n in NFES}
+    assert all(r['step']=='5000' and r['n']=='5000' for r in records)
+    for i in 'EG':
+        paired = rows(f'{FOLLOWUP}/{i}_pairs_5k_full.csv')
+        expected_pairs = {(s,n,m) for s in range(3) for n in NFES for m in ('pixel_mse','fid_real')}
+        assert len(paired)==24 and {(int(r['seed']),int(r['nfe']),r['metric']) for r in paired} == expected_pairs
+        for r in paired:
+            s, n, m = int(r['seed']), int(r['nfe']), r['metric']
+            a,b = (float(index[f'{i}_{arm}',s,n][m]) for arm in ('target','uniform'))
+            np.testing.assert_allclose([a,b,a-b], [float(r[k]) for k in ('target','uniform','diff')], rtol=0, atol=1e-12)
+    print('52 follow-up CIFAR-10 records and 48 paired contrasts checked')
+
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('--all',action='store_true',help='check all 288 checkpoints instead of four')
+    p.add_argument('--followup', action='store_true', help='check the follow-up result snapshot and tables')
     args=p.parse_args()
     for line in (ROOT/'SHA256SUMS').read_text().splitlines():
         digest,name=line.split('  ',1)
@@ -102,6 +172,8 @@ def main():
         errors.append(abs(mse-value))
     print(f'{len(errors)} models checked, max absolute difference {max(errors):.3g}')
     report()
+    if args.followup:
+        check_followup()
 
 if __name__=='__main__':
     main()

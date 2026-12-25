@@ -1,12 +1,12 @@
 """Render the README figures from numeric arrays, per-seed tables and model weights."""
-from statistics import mean
-from verify import ROOT, parameters, predict, reference, expected, rows
+from verify import ROOT, parameters, predict, reference, expected, rows, relocation, decomposition
 import numpy as np
 import matplotlib as mpl
 mpl.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.patches import Polygon, Rectangle, Circle
 from matplotlib.lines import Line2D
+from matplotlib.colors import LogNorm
 
 OUT=ROOT/'docs'
 COLD, HOT, INK, MUTED='#126798','#C34E24','#132F40','#516B78'
@@ -39,14 +39,13 @@ def save(f,name):
 
 def samples():
     x,y=reference()
-    f=canvas(6.24,'One step from noise to eight modes','GMM    /    10,000 updates    /    seed 0')
+    f=canvas(6.24,'GMM · One-step samples','10k updates · seed 0')
     for j,title in enumerate(['Teacher']+LABELS):
         label(f,.172+.146*j,.822,title,13,INK,True,'center')
     line(f,.244,.07,.244,.865)
     for k,(obj,color) in enumerate([('EMD',COLD),('LMD',HOT)]):
         cy=.646-.386*k
         label(f,.023,cy+.025,obj,18,color,True)
-        label(f,.023,cy-.023,['Eulerian','Lagrangian'][k],10,MUTED)
         for j,sampler in enumerate([None]+SAMPLERS):
             cx=.172+.146*j
             a=f.add_axes([cx-.069,cy-.143,.138,.286],aspect='equal')
@@ -57,116 +56,193 @@ def samples():
             for theta in np.arange(8)*np.pi/4:
                 a.add_patch(Circle(2*np.array([np.cos(theta),np.sin(theta)]),.40,ec='#879DA7',lw=.9,fc='white'))
             a.scatter(*points.T,s=1.35,alpha=.43,c=col,edgecolors='none')
-            match=j==(1 if k==0 else 5)
-            if match:
-                f.add_artist(Rectangle((cx-.068,cy-.203),.136,.357,facecolor=['#E5F2F9','#FDECE5'][k],
-                    edgecolor=color,lw=1,transform=f.transFigure,zorder=-1))
             error=np.mean((points-y)**2,dtype=np.float64)
             label(f,cx,cy-.171,f'{error:.5f}' if j else 'RK4 reference',12 if j else 10,
-                  col,match,'center')
+                  col,False,'center')
     save(f,'samples')
 
-def method():
-    f=canvas(4.6,'Which time pairs control the one-step error?',r'Noise  $t=1$    →    Data  $r=0$')
-    for j,(title,col) in enumerate([('Slide the interval',TEAL),('EMD  ·  Fix the destination',COLD),('LMD  ·  Fix the source',HOT)]):
-        cx=.178+.323*j
-        label(f,cx,.755,title,13,col,True,'center')
-        if j:line(f,cx-.162,.09,cx-.162,.79)
-        a=f.add_axes([cx-.125,.175,.25,.508],aspect='equal')
-        a.set(xlim=(-.15,1.17),ylim=(-.14,1.14))
-        a.axis('off')
-        a.add_patch(Polygon([[0,0],[0,1],[1,1]],fc='#E8EFF1',ec='#8AA1AF',lw=1.3))
-        a.text(.59,.41,'r = t',color=MUTED,ha='center',rotation=45,fontsize=10)
-        a.text(-.12,.54,'t',fontsize=14,style='italic',ha='center')
-        a.text(.5,1.055,'r',fontsize=14,style='italic',ha='center')
-        for x,y,txt in [(0,0,'(0, 0)'),(1,1,'(1, 1)'),(0,1,'(0, 1)')]:
-            a.plot(x,y,'o',ms=5,c=INK)
-            a.annotate(txt,(x,y),xytext=(0,8 if y else -15),ha='center',textcoords='offset points',fontsize=10)
-        if j==0:
-            a.plot([0,.6],[.4,1],ls='--',color=col,lw=2)
-            for s in [0,.25,.5,.75,1]:
-                a.plot(.6*s,.4+.6*s,'o',ms=7,c=col,mec='white')
-            a.text(.065,.37,'Data',fontsize=10,c=col)
-            a.text(.69,.89,'Noise',fontsize=10,c=col)
-        else:
-            start=(0,0) if j==1 else (1,1)
-            a.annotate('',(0,1),start,arrowprops=dict(arrowstyle='-|>',lw=3.4,color=col,mutation_scale=17,shrinkB=2))
-            a.scatter([0],[1],s=66,fc='white',ec=col,lw=2,zorder=4)
-            a.text(.107,.76 if j==1 else .82,'r = 0' if j==1 else 't = 1',color=col,weight='bold',fontsize=13)
-        label(f,cx,.082,['Same length, different positions','Follow the teacher toward noise','Move the endpoint toward data'][j],11,MUTED,align='center')
-    save(f,'geometry')
+SAMPLER_COLORS = ['#116887', '#39806A', '#655696', '#BD652B', '#A64063']
+MARKERS = ['o', 's', 'D', '^', 'v']
 
-def images():
-    f=canvas(6.6,'Five students on the same noise','CIFAR-10    /    one step    /    seed 0')
+
+def comparison_canvas(rows, columns, width, height):
+    fig, axes = plt.subplots(rows, columns, figsize=(width, height), layout='constrained',
+                             facecolor=BG, squeeze=False)
+    for ax in axes.flat:
+        ax.set_facecolor(BG)
+    return fig, axes
+
+
+def export(fig, name, pdf_dir):
+    if pdf_dir is not None:
+        pdf_dir.mkdir(parents=True, exist_ok=True)
+        fig.savefig(pdf_dir / f'{name}.pdf', bbox_inches='tight', pad_inches=.08)
+    fig.savefig(OUT / f'{name}.png', dpi=145, bbox_inches='tight', pad_inches=.12)
+    plt.close(fig)
+
+
+def geometry(pdf_dir):
+    fig, axes = comparison_canvas(1, 3, 12.1, 3.6)
+    ax, slide, path = axes[0]
+    fig.suptitle('Sampling design and error propagation', fontsize=17, weight='bold')
+    s = np.linspace(0, 1, 201)
+    for k, values in [(1, 5*(1-s)**4), (2, np.ones_like(s)), (3, 5*s**4)]:
+        ax.plot(s, values, color=SAMPLER_COLORS[k], label=LABELS[k], lw=2.3)
+    for k, x in [(0, 0), (4, 1)]:
+        ax.annotate('', (x, 5.38), (x, 0), arrowprops=dict(arrowstyle='-|>', color=SAMPLER_COLORS[k], lw=2))
+        ax.text(x + (.035 if k == 0 else -.035), 5.32, LABELS[k]+' atom', color=SAMPLER_COLORS[k],
+                ha='left' if k == 0 else 'right', va='bottom', fontsize=10)
+    ax.set(xlabel='Normalised location  $s$', ylabel='Continuous density', xlim=(-.05, 1.05),
+           ylim=(0,6.05), title='A   Location distributions')
+    ax.legend(frameon=False, fontsize=9, loc='center', bbox_to_anchor=(.5, .55))
+    for panel, title in [(slide, 'B   Fixed duration'), (path, 'C   Target $(a,b)$')]:
+        panel.add_patch(Polygon([[0,0],[0,1],[1,1]], fc='#E7EFF2', ec='#91A6AD'))
+        panel.set(xlim=(-.035,1.05), ylim=(-.035,1.05), xlabel='Destination  $r$', ylabel='Source  $t$',
+                  title=title, aspect='equal', xticks=[0,1], yticks=[0,1])
+    slide.plot([0,.6], [.4,1], ls='--', color=TEAL, lw=2.2)
+    for k, x in enumerate(np.linspace(0,.6,5)):
+        slide.scatter(x,x+.4,s=48,color=SAMPLER_COLORS[k],edgecolor='white',zorder=3)
+    slide.text(.37,.56,r'$\Delta=0.4$', color=TEAL,rotation=45)
+    a,b = .23,.8
+    path.annotate('', (a,b), (a,a), arrowprops=dict(arrowstyle='-|>',lw=3,color=COLD))
+    path.annotate('', (a,b), (b,b), arrowprops=dict(arrowstyle='-|>',lw=3,color=HOT))
+    path.scatter(a,b,s=42,color=INK,zorder=5)
+    path.annotate('$(a,b)$', (a,b), xytext=(-3,8), textcoords='offset points', ha='right')
+    path.text(a+.038,.46,'EMD  $r=a$',color=COLD,fontsize=10)
+    path.text(.53,.69,'LMD  $t=b$',color=HOT,fontsize=10)
+    export(fig,'geometry',pdf_dir)
+
+
+def images(pdf_dir):
     with np.load(ROOT/'data/cifar10_reference.npz',allow_pickle=False) as ref:
-        oracle=ref['oracle'][:16]
-    with np.load(ROOT/'data/cifar10_preview.npz',allow_pickle=False) as archive:
-        table=dict(archive)
-    first=0
-    for j in range(8):
-        label(f,.235+.084*j,.842,f'{first+j+1:02}',10,MUTED,align='center')
-    label(f,.028,.842,'Model',11,MUTED)
-    label(f,.964,.842,'Map MSE',11,MUTED,align='right')
+        oracle=ref['oracle']
     raw=rows('cifar10/10k/nfe_per_seed.csv')
-    for i,(name,s) in enumerate([('Teacher',None),('EMD','data'),('EMD','beta_left'),('EMD','noise'),('LMD','data'),('LMD','noise')]):
-        cy=.764-.128*i
-        col={'EMD':COLD,'LMD':HOT}.get(name,INK)
-        label(f,.028,cy,name,12,col,True)
-        label(f,.096,cy,LABELS[SAMPLERS.index(s)] if s else 'RK4',11,INK)
-        pred=table[name+'_'+s] if s else oracle
-        for j in range(8):
-            a=f.add_axes([.235+.084*j-.028,cy-.057,.056,.114])
-            a.imshow(np.clip((pred[first+j].transpose(1,2,0)+1)/2,0,1),interpolation='nearest')
-            a.axis('off')
-        err=next(float(r['map_mse']) for r in raw if r['identity']==name and r['sampler']==s and r['seed']=='0' and r['nfe']=='1') if s else None
-        label(f,.964,cy,'—' if err is None else f'{err:.5f}',12,col,True,'right')
-        if i in (0,3):line(f,.028,cy-.064,.97,cy-.064)
-    save(f,'cifar10')
+    scores={(r['identity'],r['sampler']): float(r['map_mse']) for r in raw if r['seed']=='0' and r['nfe']=='1'}
+    fig, axes = comparison_canvas(2,6,12.3,5.2)
+    fig.suptitle('CIFAR-10 · Shared noise',fontsize=17,weight='bold')
+    with np.load(ROOT/'data/cifar10_preview.npz',allow_pickle=False) as archive:
+        for i, objective in enumerate(('EMD','LMD')):
+            for j, sampler in enumerate([None]+SAMPLERS):
+                ax=axes[i,j]
+                arr=archive[f'{objective}_{sampler}'] if sampler else oracle
+                assert arr.shape[1:] == (3,32,32) and len(arr)>=4
+                tiles=np.clip((arr[:4].transpose(0,2,3,1)+1)/2,0,1)
+                mosaic=np.ones((65,65,3))
+                for k, tile in enumerate(tiles):
+                    r,c=divmod(k,2)
+                    mosaic[r*33:r*33+32,c*33:c*33+32]=tile
+                ax.imshow(mosaic,interpolation='nearest')
+                ax.set(xticks=[],yticks=[])
+                for spine in ax.spines.values(): spine.set_visible(False)
+                if i==0: ax.set_title((['Teacher']+LABELS)[j],fontsize=12)
+                if j==0: ax.set_ylabel(objective,weight='bold')
+                ax.set_xlabel(f"{scores[objective,sampler]:.5f}" if sampler else 'RK4 reference',fontsize=10)
+    export(fig,'cifar10',pdf_dir)
 
-def stats():
-    f=canvas(5.16,'When does the preferred sampler change?','Coordinate MSE    /    lower is better')
-    errors=expected()
+
+def sampling(pdf_dir):
+    fig, axes = comparison_canvas(1,2,10.2,4.1)
+    fig.suptitle('One-step map error',fontsize=17,weight='bold')
+    gmm=expected()
+    image={(r['identity'],r['sampler'],int(r['seed'])):float(r['map_mse'])
+           for r in rows('cifar10/10k/nfe_per_seed.csv') if r['nfe']=='1'}
+    for ax,dataset,n in zip(axes[0],('GMM','CIFAR-10'),(8,3)):
+        for objective,color,marker in [('EMD',COLD,'o'),('LMD',HOT,'D')]:
+            v=1000*np.array([[gmm[f'10k_{objective}_{s}',k] if dataset=='GMM' else image[objective,s,k]
+                              for s in SAMPLERS] for k in range(n)])
+            ax.plot(range(5),v.T,color=color,alpha=.20,lw=.8)
+            ax.plot(range(5),v.mean(axis=0),color=color,marker=marker,lw=2.4,label=objective)
+        ax.set(yscale='log',ylim=(5,2300),xticks=range(5),xticklabels=LABELS,title=dataset)
+        ax.tick_params(axis='x',labelsize=9)
+        ax.grid(axis='y',which='major',alpha=.35)
+    axes[0,0].set_ylabel(r'Map MSE $\times 10^3$')
+    axes[0,1].legend(frameon=False,loc='lower right')
+    export(fig,'sampling_comparison',pdf_dir)
+
+
+def targets(pdf_dir):
+    fig, axes = comparison_canvas(1,2,10.6,3.65)
+    fig.suptitle('Moving the target interval',fontsize=17,weight='bold')
+    paths=('R1','R2','R3','T1','T2','T3')
+    table=relocation(10000)
+    matrices=[1000*np.array([[table[i,t,p].mean() for p in paths] for t in range(1,4)])
+              for i in ('EMD','LMD')]
+    norm=LogNorm(min(a.min() for a in matrices),max(a.max() for a in matrices))
+    for ax, values, obj in zip(axes[0],matrices,('EMD','LMD')):
+        heat=ax.imshow(values,cmap='cividis',norm=norm,aspect='auto')
+        for (r,c),value in np.ndenumerate(values):
+            ax.text(c,r,f'{value:.1f}',ha='center',va='center',
+                    color='white' if norm(value)<.61 else '#162638',fontsize=10)
+        for r,c in enumerate(values.argmin(axis=1)):
+            ax.add_patch(Rectangle((c-.48,r-.48),.96,.96,fill=False,ec='#39E692',lw=2.6))
+        ax.set(title=obj,xticks=range(6),xticklabels=paths,yticks=range(3),
+               yticklabels=['(0.1, 0.7)','(0.2, 0.8)','(0.3, 0.9)'],xlabel='Training path')
+    axes[0,0].set_ylabel('Target interval')
+    fig.colorbar(heat,ax=list(axes.flat),label=r'Mean Map MSE $\times 10^3$',shrink=.82)
+    export(fig,'target_relocation',pdf_dir)
+
+
+def intervention(pdf_dir):
+    fig, axes = comparison_canvas(2,2,10.3,7.2)
+    fig.suptitle('Reallocation and error decomposition',fontsize=17,weight='bold')
+    table=rows('gmm/intervention.csv')
+    index={(r['identity'],r['family'],int(r['alpha_percent']),int(r['seed'])): r for r in table}
+    doses=(5,10,20,50,100)
+    for j,(objective,color) in enumerate([('EMD',COLD),('LMD',HOT)]):
+        ax=axes[0,j]
+        delta=np.array([[float(index[objective,'boundary',a,k]['map_mse_per_coordinate'])-
+                         float(index[objective,'interior',a,k]['map_mse_per_coordinate'])
+                         for k in range(8)] for a in doses])
+        half=2.3646242515927844*delta.std(axis=1,ddof=1)/np.sqrt(8)
+        ax.errorbar(range(len(doses)),delta.mean(axis=1),yerr=half,color=color,fmt='o-',capsize=4)
+        ax.axhline(0,color=MUTED,lw=.8)
+        ax.set(title=f"{'AB'[j]}   {objective}",ylabel='Matched − Uniform MSE',
+               xlabel='Replacement share',xticks=range(len(doses)),xticklabels=[f'{d}%' for d in doses])
+    d=decomposition()
+    x=np.arange(8)
+    ax, stack = axes[1]
+    ax.bar(x,d['B'],color=HOT,alpha=.85)
+    ax.axhline(0,color=MUTED,lw=.8)
+    ax.set(title='C   LMD boundary energy',ylabel=r'$\Delta B_L$',xlabel='Training seed',xticks=x)
+    up,down=np.zeros(8),np.zeros(8)
+    for key,label_,color in [('U2',r'$\Delta E\|U\|^2$',COLD),('V2',r'$\Delta E\|V\|^2$',HOT),
+                              ('cross',r'$2\Delta E\langle U,V\rangle$',PURPLE)]:
+        v=d[key]
+        stack.bar(x,v,bottom=np.where(v>=0,up,down),color=color,label=label_)
+        up+=np.maximum(v,0)
+        down+=np.minimum(v,0)
+    stack.scatter(x,d['M'],label=r'$\Delta M$',marker='D',color=INK,s=23,zorder=4)
+    stack.axhline(0,color=MUTED,lw=.8)
+    stack.set(title='D   LMD error terms',ylabel='Per-coordinate change',xlabel='Training seed',xticks=x)
+    stack.legend(frameon=False,fontsize=8,ncol=2)
+    export(fig,'mechanism',pdf_dir)
+
+
+def inference(pdf_dir):
+    fig,axes=comparison_canvas(2,2,10.3,6.75)
+    fig.suptitle('CIFAR-10 · Inference budget',fontsize=17,weight='bold')
     data=rows('cifar10/10k/nfe_per_seed.csv')
-    axes=[]
-    for j,(name,sub) in enumerate([('A    Endpoint reversal','GMM  ·  8 paired seeds  ·  log scale'),
-            ('B    Boundary reallocation','GMM  ·  matched minus uniform'),
-            ('C    Inference budget','CIFAR-10  ·  EMD  ·  3 seeds')]):
-        x=.026+.328*j
-        label(f,x,.778,name,13,INK,True)
-        label(f,x,.718,sub,10,MUTED)
-        a=f.add_axes([x+.049,.165,.236,.489])
-        axes.append(a)
-        a.set_facecolor(BG)
-        a.tick_params(length=0,pad=6,labelsize=10)
-        a.set_axisbelow(True)
-        a.grid(axis='y',color=GRID,linewidth=.8)
-        a.spines['left'].set_visible(False)
-    a,b,c=axes
-    for j,(obj,col) in enumerate([('EMD',COLD),('LMD',HOT)]):
-        v=np.array([[errors[f'10k_{obj}_{s}',seed] for s in ('data','noise')] for seed in range(8)])
-        a.plot([0,1],v.T,c=col,alpha=.17,lw=1.2)
-        a.plot([0,1],v.mean(0),c=col,marker=['o','D'][j],ms=7,lw=2.7,label=obj)
-        for k,m in enumerate(v.mean(0)):
-            a.annotate(f'{m:.3f}',(k,m),xytext=(0,10 if m>.1 else -18),textcoords='offset points',ha='center',color=col,weight='bold',fontsize=10)
-        delta=np.array([[errors[f'intervention_{obj}_boundary_a{d:03}',k]-errors[f'intervention_{obj}_interior_a{d:03}',k] for k in range(8)] for d in [5,10,20,50]])
-        b.errorbar(np.arange(4)+(-.09 if j==0 else .09),delta.mean(1),yerr=2.36462425*delta.std(axis=1,ddof=1)/np.sqrt(8),
-                 capsize=3,fmt=['o','D'][j],ms=6,lw=1.8,color=col)
-    a.set(yscale='log',ylim=(.003,3),xlim=(-.21,1.21),xticks=[0,1],xticklabels=['Data','Noise'])
-    a.tick_params(which='minor',length=0)
-    a.legend(frameon=False,loc='center',ncol=2,fontsize=10,bbox_to_anchor=(.5,-.235),handlelength=1.4)
-    b.axhline(0,lw=1.2,c='#59717E')
-    b.set(xticks=range(4),xticklabels=['5%','10%','20%','50%'],xlim=(-.45,3.45))
-    b.set_xlabel('Replacement share  ·  95% CI',labelpad=11,fontsize=10)
-    for j,(s,col) in enumerate(zip(SAMPLERS[:3],[COLD,TEAL,PURPLE])):
-        v=[mean(float(r['map_mse']) for r in data if r['sampler']==s and r['identity']=='EMD' and int(r['nfe'])==n) for n in (1,2,4,8)]
-        c.plot(range(4),v,c=col,marker=['o','s','^'][j],lw=2,ms=6)
-        c.text(3.14,v[-1],LABELS[j],color=col,va='center',fontsize=10,weight='bold')
-    c.set(xticks=range(4),xticklabels=['1','2','4','8'],xlim=(-.15,4.26),ylim=(.021,.064))
-    c.set_xlabel('Student calls',labelpad=11,fontsize=10)
-    save(f,'mechanism')
+    index={(r['identity'],r['sampler'],int(r['seed']),int(r['nfe'])):r for r in data}
+    assert len(data)==len(index)==120
+    for i, objective in enumerate(('EMD','LMD')):
+        for j,(metric,title) in enumerate([('map_mse','Map MSE'),('fid_real','FID-5K')]):
+            ax=axes[i,j]
+            for s,l,color,marker in zip(SAMPLERS,LABELS,SAMPLER_COLORS,MARKERS):
+                v=[np.mean([float(index[objective,s,k,n][metric]) for k in range(3)]) for n in (1,2,4,8)]
+                ax.plot(range(4),v,color=color,marker=marker,lw=1.9,label=l)
+            ax.set(title=f'{objective} · {title}', xticks=range(4),xticklabels=[1,2,4,8])
+            if i==1: ax.set_xlabel('Student evaluations (NFE)')
+            ax.grid(axis='y',alpha=.27)
+    axes[0,1].legend(frameon=False,fontsize=9,ncol=2,loc='best')
+    export(fig,'inference_budget',pdf_dir)
+
+
+def render_figures(pdf_dir=None, include_samples=True):
+    if include_samples:
+        samples()
+    for render in (geometry, sampling, images, targets, intervention, inference):
+        render(pdf_dir)
+
 
 if __name__=='__main__':
-    samples()
-    method()
-    images()
-    stats()
+    render_figures()

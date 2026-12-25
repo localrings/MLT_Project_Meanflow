@@ -3,7 +3,7 @@ import base64
 import json
 from pathlib import Path
 from verify import ROOT, parameters, predict, reference, expected
-from figures import samples, method, images, stats
+from figures import render_figures
 import numpy as np
 
 OUT=ROOT/'docs'
@@ -22,8 +22,5 @@ def lab():
     (OUT/'lab.html').write_text(html.replace('___DATA___',json.dumps(data,separators=(',',':'))),encoding='utf8')
 
 if __name__=='__main__':
-    samples()
-    method()
-    images()
-    stats()
+    render_figures()
     lab()

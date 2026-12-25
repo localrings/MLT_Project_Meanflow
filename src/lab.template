@@ -2,20 +2,21 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Boundary lab · MeanFlow</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f6f6f1;color:#152b3c;font:16px/1.5 system-ui,sans-serif}main{max-width:1140px;margin:auto;padding:3vw}header{display:flex;align-items:center;justify-content:space-between;padding-bottom:14px;border-bottom:1px solid #b6c2bf}header b{letter-spacing:2px;font-size:12px} a{color:#136380}h1{font:normal clamp(30px,4.8vw,56px)/1.12 Georgia,serif;margin:26px 0 10px}p{margin:8px 0 20px;max-width:800px}form,.grid{display:grid;gap:16px}form{grid-template-columns:2fr 1fr 1fr 1fr;margin:26px 0 17px}label{font-size:13px;font-weight:600;display:block}select{display:block;width:100%;margin-top:6px;font:inherit;font-size:15px;color:inherit;background:white;border:1px solid #b9c5c7;border-radius:6px;padding:10px}button{font:inherit;color:inherit}.grid{grid-template-columns:repeat(3,1fr)}article{background:white;padding:18px;border:1px solid #d6dede;border-radius:8px}article h2{font-size:16px;margin:0}article b{font:600 22px ui-monospace,monospace}canvas{width:100%;display:block;aspect-ratio:1}small{font-size:13px;color:#546779}input{accent-color:#196589;vertical-align:middle}footer{margin-top:18px}#status{font-variant-numeric:tabular-nums;font-weight:600;margin-top:14px}#links{display:flex;gap:8px;align-items:center}#links input{width:16px;height:16px}#hint{max-width:none}@media(max-width:730px){.grid{grid-template-columns:repeat(2,1fr);gap:8px}.grid article:first-child{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;align-items:center}.grid article:first-child canvas{grid-row:1/3;grid-column:2}.grid article{padding:11px}form{grid-template-columns:repeat(2,1fr)}header b{letter-spacing:1px}}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#f6f6f1;color:#152b3c;font:16px/1.5 system-ui,sans-serif}main{max-width:1140px;margin:auto;padding:3vw}header{display:flex;align-items:center;justify-content:space-between;padding-bottom:14px;border-bottom:1px solid #b6c2bf}header b{letter-spacing:2px;font-size:12px} a{color:#136380}h1{font:normal clamp(30px,4.8vw,56px)/1.12 Georgia,serif;margin:26px 0 10px}p{margin:8px 0 20px;max-width:800px}form,.grid{display:grid;gap:16px}form{grid-template-columns:1.35fr 1fr .85fr .85fr;margin:26px 0 17px}form:has(#extra:not([hidden])){grid-template-columns:1.35fr 1fr .8fr .85fr .85fr}label{font-size:13px;font-weight:600;display:block}select{display:block;width:100%;margin-top:6px;font:inherit;font-size:15px;color:inherit;background:white;border:1px solid #b9c5c7;border-radius:6px;padding:10px}button{font:inherit;color:inherit}.grid{grid-template-columns:repeat(3,1fr)}article{background:white;padding:18px;border:1px solid #d6dede;border-radius:8px}article h2{font-size:16px;margin:0}article b{font:600 22px ui-monospace,monospace}canvas{width:100%;display:block;aspect-ratio:1}small{font-size:13px;color:#546779}input{accent-color:#196589;vertical-align:middle}footer{margin-top:18px}#status{font-variant-numeric:tabular-nums;font-weight:600;margin-top:14px}#links{display:flex;gap:8px;align-items:center}#links input{width:16px;height:16px}#hint{max-width:none}@media(max-width:730px){.grid{grid-template-columns:repeat(2,1fr);gap:8px}.grid article:first-child{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;align-items:center}.grid article:first-child canvas{grid-row:1/3;grid-column:2}.grid article{padding:11px}form,form:has(#extra:not([hidden])){grid-template-columns:repeat(2,1fr)}header b{letter-spacing:1px}}
 </style>
 <main>
 <header><b>MEANFLOW / BOUNDARY LAB</b><a href="https://github.com/localrings/MLT_Project_Meanflow">Code &amp; paper ↗</a></header>
 <h1>Where should the interval start?</h1>
-<p>Compare two students on the same draw of Gaussian noise. Switch the objective to see which training boundary gives a closer one-step map.</p>
+<p>Compare the one-step maps of five samplers on shared Gaussian noise. Switch objectives, training seeds and budgets, or inspect a single comparison.</p>
 <form>
-<label>Comparison<select id="mode"><option value="10k">Endpoints · 10k</option><option value="50k">Endpoints · 50k</option><option value="data">All samplers · 10k</option><option value="long">All samplers · 50k</option><option value="dose">Reallocation · 10k</option></select></label>
+<label>Comparison<select id="mode"><option value="all">All samplers</option><option value="pair">Paired comparison</option><option value="dose">Reallocation</option></select></label>
 <label>Objective<select id="obj"><option>EMD</option><option>LMD</option></select></label>
+<label>Training budget<select id="budget"><option>10k</option><option>50k</option></select></label>
 <label>Training seed<select id="seed"></select></label>
 <label id="extra">Replacement<select id="dose"><option value="005">5%</option><option selected value="010">10%</option><option value="020">20%</option><option value="050">50%</option></select></label>
 </form>
 <div class="grid" id="plots"></div>
-<footer><label id="links"><input type="checkbox" id="lines" checked> Connect 64 outputs to their teacher targets</label>
+<footer><label id="links"><input type="checkbox" id="lines"> Connect 64 outputs to their teacher targets</label>
 <p id="status" aria-live="polite"></p><p id="hint"></p>
 <small>Each plot shows the first 512 inputs. Coordinates are rounded to 0.001 for display. Map MSE uses all 4,096 inputs at full precision. All models are frozen. This file runs offline.</small></footer></main>
 <script>
@@ -25,7 +26,8 @@ for(let k=0;k<8;k++) el('seed').add(new Option(k,k));
 function decode(s){const bytes=Uint8Array.from(atob(s),c=>c.charCodeAt(0)),v=new DataView(bytes.buffer);return Array.from({length:bytes.length/2},(_,j)=>v.getInt16(2*j,true)/1000)}
 const truth=decode(db.teacher);
 const samplers=['data','beta_left','uniform','beta_right','noise'],names=['Data','Beta-left','Uniform','Beta-right','Noise'];
-let pair=[1,3];
+const colors=['#116887','#39806A','#655696','#BD652B','#A64063'];
+let pair=[0,4];
 function panel(title,points,value,color,selector){
  const h=document.createElement('article');el('plots').append(h);
  const head=document.createElement('h2');head.textContent=title;h.append(head);
@@ -41,15 +43,27 @@ function panel(title,points,value,color,selector){
 }
 function render(){
  const mode=el('mode').value,id=el('obj').value,seed=el('seed').value,dose=el('dose').value;
- const intervention=mode==='dose',flex=mode==='data'||mode==='long',budget=mode==='long'||mode==='50k'?'50k':'10k';
- el('dose').disabled=!intervention;el('extra').style.opacity=intervention?1:0.5;
- const order=flex?pair:[0,4],labels=intervention?['Matched','Uniform']:order.map(i=>names[i]);
+ const intervention=mode==='dose',all=mode==='all',budget=intervention?'10k':el('budget').value;
+ el('budget').disabled=intervention;
+ el('dose').disabled=!intervention;
+ el('extra').hidden=!intervention;
+ const order=all?[0,1,2,3,4]:pair;
+ const labels=intervention?['Matched','Uniform']:order.map(i=>names[i]);
  const keys=intervention?['boundary','interior'].map(s=>'intervention_'+id+'_'+s+'_a'+dose):order.map(i=>budget+'_'+id+'_'+samplers[i]);
- el('plots').replaceChildren();panel('Teacher',truth,null,'#445464');
- keys.forEach((key,i)=>{let [s,v]=db.students[key+'_'+seed];panel(labels[i],decode(s),v,i?'#BA5027':'#14658C',flex?i:undefined)});
- let diffs=Array.from({length:8},(_,k)=>db.students[keys[0]+'_'+k][1]-db.students[keys[1]+'_'+k][1]);
- el('status').textContent=labels[0]+' − '+labels[1]+'   ·   seed '+seed+'   '+diffs[seed].toFixed(5)+'   /   paired mean   '+(diffs.reduce((a,b)=>a+b)/8).toFixed(5)+'   /   '+labels[0]+' lower in '+diffs.filter(v=>v<0).length+' of 8 seeds.';
- el('hint').textContent=intervention?'Both students start from the '+(id==='EMD'?'Noise':'Data')+' sampling policy. The same '+Number(dose)+'% of off-diagonal intervals switch to the matched boundary or to uniform positions from the first update.':flex?'Choose the two samplers above the point clouds. Beta-left concentrates near Data. Beta-right concentrates near Noise.':'Data fixes the destination at time zero. Noise fixes the source at time one. Training intervals have the same durations in both conditions.';
+ el('plots').replaceChildren();
+ panel('Teacher',truth,null,'#445464');
+ keys.forEach((key,i)=>{
+   const [points,mse]=db.students[key+'_'+seed];
+   panel(labels[i],decode(points),mse,intervention?colors[i*4]:colors[order[i]],mode==='pair'?i:undefined);
+ });
+ if(all){
+   el('status').textContent=id+' · '+budget+' updates · seed '+seed;
+ }else{
+   const diffs=Array.from({length:8},(_,k)=>db.students[keys[0]+'_'+k][1]-db.students[keys[1]+'_'+k][1]);
+   el('status').textContent=labels[0]+' − '+labels[1]+' · seed '+seed+' '+diffs[seed].toFixed(5)+' / paired mean '+(diffs.reduce((a,b)=>a+b)/8).toFixed(5)+' / '+labels[0]+' lower in '+diffs.filter(v=>v<0).length+' of 8 seeds.';
+ }
+ el('hint').textContent=intervention?'At 10k updates, both students start from '+(id==='EMD'?'Noise':'Data')+'. The same '+Number(dose)+'% of off-diagonal draws go to the matched boundary or to uniform positions.':all?'Data and Noise fix opposite edges of the time triangle. Beta-left and Beta-right concentrate near those edges. All five students share the duration law.':'Choose the two samplers above the plots. The pairing uses the same inputs and training seed.';
+
 }
 document.querySelector('form').onchange=render;render()
 </script></html>

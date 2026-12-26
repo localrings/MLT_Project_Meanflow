@@ -1,11 +1,11 @@
 \newpage
-\section{Characteristic Alignment Across Target Maps}
+\section{Target-Dependent Sampling Preferences}
 \label{sec:alignment}
 
 We test our predictions on a two-dimensional eight-mode Gaussian mixture (GMM) with an analytic velocity field and on CIFAR-10~\cite{cifar} with a frozen Rectified Flow teacher~\cite{rf}. To isolate interval location, we hold the duration distribution fixed across samplers and pair random seeds within each comparison. Experimental details and full numerical tables appear in Appendix~\ref{app:protocol}.
 
 \subsection{Opposite endpoint preferences}
-We first evaluate five location samplers for $s$: Data ($s=0$), $\mathrm{Beta}(1,5)$ (concentrated near Data), Uniform, $\mathrm{Beta}(5,1)$ (concentrated near Noise), and Noise ($s=1$). Figure~\ref{fig:reversal} shows that EMD consistently favors the Data boundary whereas LMD favors the Noise boundary, with the preference reversing in every paired seed on both GMM ($n=8$) and CIFAR-10 ($n=3$). On GMM, switching between the two boundaries changes one-step EMD error by over two orders of magnitude (Appendix~\ref{app:protocol}). The same reversal appears between the two mirrored Beta distributions, which share full support over $[0,1]$ but allocate very different probability mass near each boundary—consistent with the near-boundary mass dependence $p_I(h)$ in Corollary~\ref{cor:mass}.
+We first evaluate five location samplers for $s$: Data ($s=0$), $\mathrm{Beta}(1,5)$ (Beta-left, concentrated near Data), Uniform, $\mathrm{Beta}(5,1)$ (Beta-right, concentrated near Noise), and Noise ($s=1$). Figure~\ref{fig:reversal} shows that EMD consistently favors the Data boundary whereas LMD favors the Noise boundary, with the preference reversing in every paired seed on both GMM ($n=8$) and CIFAR-10 ($n=3$). On GMM, switching between the two boundaries changes one-step EMD error by over two orders of magnitude (Appendix~\ref{app:protocol}). The same reversal appears between the two mirrored Beta distributions, which share full support over $[0,1]$ but allocate very different probability mass near each boundary—consistent with the near-boundary mass dependence $p_I(h)$ in Corollary~\ref{cor:mass}.
 
 \fig{fig2_crossover}{0.98}{One-step Map MSE (log scale) across five interval-location samplers on GMM ($n=8$ paired seeds) and CIFAR-10 ($n=3$). Thin lines show individual seeds and bold curves show means.}{fig:reversal}
 
@@ -34,7 +34,7 @@ To examine the trade-off between specialization and coverage, we compare boundar
 \fig{fig5_triangle}{0.96}{CIFAR-10 error ratios across the time triangle (Beta MSE divided by direct boundary MSE; outlined cell is $(0,1)$). Direct boundary sampling dominates its matched edge, whereas Beta dominates the interior.}{fig:triangle}
 
 \subsection{Dependence on the inference schedule}
-The grid evaluates individual maps on teacher trajectories. During generation, each later map receives a student-generated state, so we also evaluate the full composition (Figure~\ref{fig:nfe}a; Appendix~\ref{app:protocol}). Across all three seeds, the lowest EMD map error came from Data at one step, Beta-left at two steps and Uniform at four and eight steps. Noise remained best for LMD at every tested step count. For LMD, Beta-right gives lower average interior error, yet Noise produces more accurate compositions. How much of this advantage comes from the first step, and how much from the propagation of later errors?
+The grid evaluates individual maps on teacher trajectories. During generation, each later map receives a student-generated state, so we also evaluate the full composition (Figure~\ref{fig:nfe}a; Appendix~\ref{app:protocol}). Across all three seeds, the lowest EMD map error came from Data at one step, Beta-left at two steps, and Uniform at four and eight steps. Noise remained best for LMD at every tested step count. For LMD, Beta-right gives lower average interior error, yet Noise produces more accurate compositions. How much of this advantage comes from the first step, and how much from the propagation of later errors?
 
 \fig{fig6_nfe}{0.98}{CIFAR-10 multi-step map error and one-step image quality ($n=3$ seeds). \textbf{(a)} EMD Map MSE across inference step counts (NFE). \textbf{(b)} One-step FID-5K across all five interval-location samplers for EMD and LMD.}{fig:nfe}
 

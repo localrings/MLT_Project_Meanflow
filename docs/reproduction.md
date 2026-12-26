@@ -66,6 +66,8 @@ Choose a new path outside the checkout. [The launcher](../src/run.py) copies the
 
 ### Continue a published run
 
+These checkpoints cover the original sampling experiments. The [December 25 follow-up](../results/rerun-2026-12-25/README.md) includes separate measurements for interior targets and 13 additional CIFAR-10 runs. Their training states are outside this release. The 5k and 10k checkpoints below correspond to the [historical CIFAR-10 tables](../results/cifar10/).
+
 The [training release](https://github.com/localrings/MLT_Project_Meanflow/releases/tag/training-states-v1) is separate from the Git checkout. The commands below assume that you already ran `init` once. [restore.py](../src/restore.py) verifies SHA-256 before loading with `weights_only=True`. It uses `../mf-run/assets/released` as a local cache. Use one download process per workspace.
 
 ```bash
@@ -87,7 +89,7 @@ python src/restore.py gmm ../mf-run LMD_boundary_a010_seed0 --budget interventio
 
 GMM continuation uses multiples of 1,000 updates. The historical intervention holds the assignment mask fixed across arms. To select the other arm, replace `boundary` with `interior`. Other percentages use `a005`, `a020` and `a050`.
 
-For CIFAR-10, select a name shown by `list`. The release is populated incrementally. **weights** means that the complete parameter file is available. **resume** means the training state has also passed upload verification. The publication plan covers all 30 students at each 1k interval through 10k, with continuation state at the two reported budgets of 5k and 10k. A parameter file is about 247 MB and a matching state is about 495 MB. Both retain the original tensor dtypes.
+For CIFAR-10, `list` reads the [pinned inventory](../configs/release.csv) offline. **weights** identifies a complete model for inference. **resume** includes a matching training state. The release covers all 30 students at each 1k interval through 10k, with continuation state at the two reported budgets of 5k and 10k. A parameter file is about 247 MB and a matching state is about 495 MB. Both retain the original tensor dtypes. To transfer files manually, place the selected assets in `../mf-run/assets/released` with their original filenames. The loader checks file size and SHA-256 before loading even when offline.
 
 ```bash
 # CPU download and verification. The first command only needs a weights file.

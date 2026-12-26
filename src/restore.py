@@ -1,9 +1,9 @@
 """Download one historical run, verify its tensors, or continue in an isolated directory."""
 import argparse
 import contextlib
+import csv
 import hashlib
 import io
-import json
 import math
 import os
 from pathlib import Path
@@ -14,8 +14,7 @@ import zipfile
 
 PROJECT = 'localrings/MLT_Project_Meanflow'
 TAG = 'training-states-v1'
-API = f'https://api.github.com/repos/{PROJECT}/releases'
-GMM_SHA = 'c7782e8df4b5e7bbf93e57386198c2756f07180491bee9d58ca4d889d0111669'
+MANIFEST = Path(__file__).resolve().parents[1] / 'configs' / 'release.csv'
 GMM_RUNS = {'10k': 'identity_sampling_v1', '50k': 'identity_sampling_budget_50k',
             'intervention': 'boundary_coverage_v1'}
 MODEL = r'(EMD|LMD)_(data|noise|uniform|beta_left|beta_right)_seed([0-7])'
@@ -23,19 +22,9 @@ ARM = r'(EMD|LMD)_(boundary|interior)_a(005|010|020|050)_seed([0-7])'
 
 
 def assets():
-    def request(url):
-        with urllib.request.urlopen(url, timeout=45) as response:
-            return json.load(response)
-    release = request(f'{API}/tags/{TAG}')
-    files = {}
-    for page in range(1, 11):
-        entries = request(f"{API}/{release['id']}/assets?per_page=100&page={page}")
-        for a in entries:
-            if a['state'] == 'uploaded' and (a.get('digest') or '').startswith('sha256:'):
-                files[a['name']] = a['digest'][7:]
-        if len(entries) < 100:
-            break
-    return files
+    """Use the release inventory pinned to this checkout, including for offline replay."""
+    with MANIFEST.open(encoding='utf8', newline='') as f:
+        return {r['filename']: (int(r['bytes']), r['sha256']) for r in csv.DictReader(f)}
 
 
 def checksum(path):
@@ -46,7 +35,8 @@ def checksum(path):
     return h.hexdigest()
 
 
-def download(cache, name, digest):
+def download(cache, name, metadata):
+    size, digest = metadata
     cache.mkdir(parents=True, exist_ok=True)
     path = cache / name
     if not path.exists():
@@ -56,10 +46,10 @@ def download(cache, name, digest):
         with urllib.request.urlopen(url, timeout=180) as response, part.open('wb') as out:
             for b in iter(lambda: response.read(2**20), b''):
                 out.write(b)
-        if checksum(part) != digest:
+        if part.stat().st_size != size or checksum(part) != digest:
             raise ValueError(f'Checksum mismatch for {name}')
         part.replace(path)
-    if checksum(path) != digest:
+    elif path.stat().st_size != size or checksum(path) != digest:
         raise ValueError(f'Corrupt cached file {path}')
     print('SHA-256 verified', path)
     return path
@@ -67,7 +57,7 @@ def download(cache, name, digest):
 
 def load_gmm(cache, group, name):
     import torch
-    path = download(cache, 'gmm-resume.zip', GMM_SHA)
+    path = download(cache, 'gmm-resume.zip', assets()['gmm-resume.zip'])
     member = f'{GMM_RUNS[group]}/{name}/last.pt'
     with zipfile.ZipFile(path) as archive:
         return torch.load(io.BytesIO(archive.read(member)), weights_only=True, map_location='cpu')
@@ -78,15 +68,11 @@ def load_cifar(cache, step, name, weights_only):
     prefix = f'cifar10-{step//1000}k-{name}'
     keys = ['weights'] if weights_only else ['weights', 'resume']
     names = [f'{prefix}-{key}.pt' for key in keys]
-    receipt = cache / (prefix + '.json')
-    known = json.loads(receipt.read_text()) if receipt.exists() else {}
-    if not all(n in known for n in names):
-        known = assets()
+    known = assets()
     for n in names:
         if n not in known:
             raise SystemExit(f'{n} is unavailable. Run "python src/restore.py list" for ready runs.')
     files = [download(cache, n, known[n]) for n in names]
-    receipt.write_text(json.dumps({n: known[n] for n in names}, indent=2))
     state = {} if weights_only else torch.load(files[1], map_location='cpu', weights_only=True, mmap=True)
     state['model'] = torch.load(files[0], map_location='cpu', weights_only=True, mmap=True)
     if not weights_only:
@@ -223,7 +209,7 @@ def main():
     args = p.parse_args()
     if args.mode == 'list':
         files = assets()
-        print('GMM archive available:', files.get('gmm-resume.zip') == GMM_SHA)
+        print('GMM archive in release:', 'gmm-resume.zip' in files)
         for n in sorted(files):
             if n.endswith('-weights.pt'):
                 prefix = n.removesuffix('-weights.pt')

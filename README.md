@@ -2,7 +2,7 @@
 
 [Report (PDF)](report/main.pdf) · [Code](src/README.md) · [Results by figure](results/README.md) · [Reproduction guide](docs/reproduction.md) · [Checkpoints](https://github.com/localrings/MLT_Project_Meanflow/releases/tag/training-states-v1)
 
-**When learning a one-step map, where should shorter training intervals lie?**
+## Opposite Endpoint Preferences
 
 We compared two ways of distilling the same teacher map from noise to data. Eulerian map distillation (EMD) achieved its lowest map error with intervals **ending at data** ($r=0$). Lagrangian map distillation (LMD) favored intervals **starting at noise** ($t=1$).
 
@@ -12,7 +12,7 @@ We compared two ways of distilling the same teacher map from noise to data. Eule
 
 All five samplers use the same distribution of interval lengths. Beta-L and Beta-R concentrate intervals near Data and Noise, respectively. The Data–Noise reversal held in all eight paired seeds on the Gaussian mixture (GMM) and all three on CIFAR-10.
 
-## Does the preference follow the target?
+## Error Propagation and Target Relocation
 
 Consider a map from **0.8 to 0.2**. The [error analysis](report/theory.tex) identifies two paths along which training residuals control the error of this map.
 
@@ -27,7 +27,7 @@ We tested three GMM targets of length 0.6. Each heatmap row compares six trainin
 
 Across three targets, two objectives and eight seeds, the predicted path beat the perpendicular path through the same target in **48/48** comparisons and ranked first among all six in **47/48**. Both counts held at [10k](results/rerun-2026-12-25/A_grid.csv) and [50k](results/rerun-2026-12-25/A50_grid.csv) updates.
 
-## What changes with more inference steps?
+## Multi-Step Inference and Image Quality
 
 Multi-step generation composes shorter maps. On CIFAR-10, the best EMD sampler shifted from Data to Beta-L and then to Uniform. Noise remained best for LMD at every step count we tested.
 
@@ -40,7 +40,7 @@ Multi-step generation composes shorter maps. On CIFAR-10, the best EMD sampler s
 
 One-step image quality also depends on the sampler. EMD achieved lower FID-5K than LMD under Data (113.8 vs. 353.4), while LMD won under Noise (203.1 vs. 400.9). Even within EMD, switching from Data to Beta-L increased map MSE by 6% but improved FID-5K from 113.8 to 99.7.
 
-## Verify the results
+## Reproducibility
 
 Run from the repository root with Python 3.10 or 3.11.
 

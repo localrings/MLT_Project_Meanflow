@@ -1,52 +1,47 @@
 # Objective-Aligned Time Sampling for Flow Map Distillation
 
-*Eulerian and Lagrangian Error Propagation*
+[Report (PDF)](report/main.pdf) · [Code](src/README.md) · [Results by figure](results/README.md) · [Reproduction guide](docs/reproduction.md) · [Checkpoints](https://github.com/localrings/MLT_Project_Meanflow/releases/tag/training-states-v1)
 
-[Report (PDF)](report/main.pdf) · [LaTeX source](report/main.tex) · [Results (CSVs)](results/README.md) · [Reproduction guide](docs/reproduction.md)
+## Overview
 
-**Which training intervals matter most for a map from time $b$ back to $a$?** The two distillation objectives control map error along orthogonal paths. Eulerian map distillation (EMD) holds the destination fixed at $r=a$, while Lagrangian map distillation (LMD) holds the source fixed at $t=b$.
+We study how to sample training intervals for a given flow map. Eulerian map distillation (EMD) and Lagrangian map distillation (LMD) learn the same map, but training residuals propagate along different paths.
+
+For a target map from time $b$ to $a$, our [analysis](report/theory.tex) predicts that shorter training intervals should share the **destination** ($r=a$) under EMD and the **source** ($t=b$) under LMD. The preferred intervals should therefore move with the target.
+
+## Main Results
 
 <p align="center">
-  <img src="docs/final-relocation.png" width="640" alt="Three target intervals shift across the time triangle. The lowest errors follow the matching destination for EMD and the matching source for LMD.">
+  <img src="docs/final-crossover.png" width="820" alt="Across five samplers, EMD has its lowest one-step map error at Data and LMD at Noise on both the Gaussian mixture and CIFAR-10.">
 </p>
 
-**Figure 3.** As the target moves, the preferred training path moves with it. On a Gaussian mixture (GMM), the predicted path ranked first among six candidates in **47 of 48** comparisons at each training budget.
+**One-step generation.** We held the distribution of interval lengths fixed across five samplers. EMD achieved the lowest mean map error with Data ($r=0$) and LMD with Noise ($t=1$). The Data–Noise reversal held for all eight paired seeds on the Gaussian mixture (GMM) and all three on CIFAR-10. Beta-L and Beta-R concentrate intervals near Data and Noise, respectively.
 
-## Key findings
+<p align="center">
+  <img src="docs/final-relocation.png" width="740" alt="For three GMM targets, the lowest mean errors move from R1 to R3 for EMD and from T1 to T3 for LMD.">
+</p>
 
-- **One step.** With the same distribution of interval lengths, EMD favored Data ($r=0$) and LMD favored Noise ($t=1$) on both GMM and CIFAR-10. The preference also reversed between mirrored Beta samplers.
-- **Interior targets.** Across three equal-length intervals, two objectives and eight seeds, the predicted path beat its perpendicular counterpart in **48/48** comparisons at both 10k and 50k updates.
-- **Multiple steps.** On CIFAR-10 at 10k updates, EMD achieved its lowest map error with Data at one step, Beta-left at two and Uniform at four and eight. LMD favored Noise throughout. Switching from Data to Noise also reversed the one-step FID-5K ranking of EMD and LMD.
+**Interior targets.** On GMM, we tested three target intervals of length 0.6. For the map from 0.8 to 0.2, EMD favored intervals ending at 0.2 and LMD favored intervals starting at 0.8. Gold outlines mark the predicted paths at 10k updates.
 
-## Report and data
+Across three targets, two objectives and eight seeds, the predicted path beat its perpendicular counterpart in **48/48** comparisons and ranked first among six candidates in **47/48**. Both counts held at [10k](results/rerun-2026-12-25/A_grid.csv) and [50k](results/rerun-2026-12-25/A50_grid.csv) updates.
 
-| Report | Files |
-| --- | --- |
-| Figure 1 · Characteristic paths | [Geometry](report/figures/fig1_geometry.pdf) · [Theory](report/theory.tex) |
-| Figure 2 & Table 1 · One-step error | [GMM](results/gmm/history_coordinate.csv) · [CIFAR-10](results/cifar10/10k/nfe_per_seed.csv) |
-| Figure 3 · Interior targets | [10k](results/rerun-2026-12-25/A_grid.csv) · [50k](results/rerun-2026-12-25/A50_grid.csv) |
-| Figures 4–5 & Table 2 · CIFAR-10 | [Interval grid](results/cifar10/10k/grid_per_seed.csv) · [Multi-step error and FID](results/cifar10/10k/nfe_per_seed.csv) |
-| Appendix C · LMD feedback and robustness | [Figure 6 decomposition](results/rerun-2026-12-25/C_terms.csv) · [Robustness checks](results/rerun-2026-12-25/robustness.csv) |
+**Multi-step inference.** On CIFAR-10, the best EMD sampler shifted from Data to Beta-L and then to Uniform as the number of steps increased. Noise remained best for LMD throughout.
 
-## Quick start
+| Lowest mean map MSE | 1 step | 2 steps | 4 steps | 8 steps |
+| --- | ---: | ---: | ---: | ---: |
+| EMD | Data · 24.21 | Beta-L · 26.99 | Uniform · 27.05 | Uniform · 24.72 |
+| LMD | Noise · 59.95 | Noise · 73.36 | Noise · 67.22 | Noise · 49.81 |
 
-With Python 3.10 or 3.11, replay 288 GMM checkpoints on CPU and verify the Figure 3 counts from the archived CSVs.
+[Per-coordinate MSE](results/cifar10/10k/nfe_per_seed.csv) in units of $10^{-3}$, averaged over three seeds after 10k updates. [All five samplers and FID-5K](docs/inference_budget.png)
+
+**Image quality.** With Data sampling, EMD achieved lower one-step FID-5K than LMD (113.8 vs. 353.4). With Noise sampling, LMD achieved lower FID-5K (203.1 vs. 400.9). Within EMD, switching from Data to Beta-L increased map MSE by 6% but improved FID-5K from 113.8 to 99.7.
+
+## Reproducibility
+
+Run from the repository root with Python 3.10 or 3.11.
 
 ```bash
 python -m pip install numpy==1.26.4
 python src/verify.py --all --followup
 ```
 
-[GPU training](docs/reproduction.md#2-set-up-training-on-linux) · [Checkpoints](https://github.com/localrings/MLT_Project_Meanflow/releases/tag/training-states-v1) · [Offline lab](docs/lab.html)
-
-<details>
-<summary>Build the report with pdfLaTeX and BibTeX</summary>
-
-```bash
-cd report
-pdflatex main.tex && bibtex main && pdflatex main.tex && pdflatex main.tex
-```
-
-The build writes `report/main.pdf`. The [earlier manuscript](archive/paper/) is archived separately.
-
-</details>
+This replays 288 GMM checkpoints on CPU and checks the interior-target and CIFAR-10 results from archived tables. [Train on GPU](docs/reproduction.md#2-set-up-training-on-linux) · [Build the report](docs/reproduction.md#4-build-the-final-report)

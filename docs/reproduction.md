@@ -1,6 +1,8 @@
 # Reproducing the experiments
 
-[Overview](../README.md) · [Report](../report/main.pdf) · [Protocol](../configs/protocol.json) · [Asset manifest](../configs/assets.json)
+[Overview](../README.md) · [Report](../report/main.pdf) · [Code](../src/README.md) · [Results by figure](../results/README.md)
+
+[CPU replay](#1-replay-the-published-results-on-cpu) · [GPU training](#2-set-up-training-on-linux) · [Resume a checkpoint](#continue-a-published-run) · [Build the report](#4-build-the-final-report) · [Render figures](#5-regenerate-the-companion-figures-and-lab)
 
 ## 1. Replay the published results on CPU
 
@@ -13,9 +15,16 @@ python -m pip install numpy==1.26.4
 python src/verify.py --all --followup
 ```
 
-On Windows, activate with `.venv\Scripts\Activate.ps1`. [verify.py](../src/verify.py) checks every entry in [SHA256SUMS](../SHA256SUMS), runs the GMM networks on identical inputs, and compares each coordinate MSE to the archived value with absolute tolerance 2e-6 and relative tolerance 2e-5. Expect 288 models, endpoint reversals of 8/8 at both GMM budgets and 3/3 on CIFAR-10, and improvements in 8/8 EMD and 5/8 LMD pairs at 10% replacement. The CIFAR-10 portion summarizes CSVs. Fresh image generation requires the student training stages below.
+On Windows, activate with `.venv\Scripts\Activate.ps1`. [verify.py](../src/verify.py) checks the [main](../SHA256SUMS) and [follow-up](../results/rerun-2026-12-25/SHA256SUMS) manifests.
 
-For Figure 3, the verifier reads the two archived GMM grids and compares errors within each target, objective and seed. At each budget, the predicted path wins 48/48 perpendicular comparisons and 47/48 six-way comparisons. The relocation weights are not included.
+| Check | Input | Expected result |
+| --- | --- | --- |
+| GMM replay | 288 checkpoints on 4,096 shared inputs | Per-coordinate MSE agrees within absolute tolerance `2e-6` and relative tolerance `2e-5`. |
+| Data vs. Noise | GMM and CIFAR-10 tables | Opposite preferences in 8/8 GMM pairs at both budgets and 3/3 CIFAR-10 pairs at 10k. |
+| Interior targets | [Two GMM grids](../results/README.md#counting-wins-for-interior-targets) | 48/48 against the perpendicular path and 47/48 first places at each budget. |
+| 10% replacement | GMM intervention checkpoints and tables | Matched replacement improves on uniform replacement in 8/8 EMD and 5/8 LMD pairs. |
+
+The interior-target checks use archived errors. The snapshot omits those weights. The CPU command reads CIFAR-10 tables. To generate images, follow the [CIFAR-10 setup](#cifar-10-assets) after initializing the training workspace.
 
 ### Working with individual checkpoints
 
@@ -43,7 +52,7 @@ The [GMM archive](../data/reference.npz) contains noise, target samples, RK4 tea
 
 ## 2. Set up training on Linux
 
-Use Python 3.10, Git, curl, a CUDA-capable NVIDIA GPU and a compatible driver. The original experiments used Python 3.10.19, PyTorch 2.11.0.dev20260124+cu128 and torchvision 0.25.0.dev20260124+cu128. The following [stable wheel pair](https://pytorch.org/get-started/previous-versions/) is a rebuild option. Library and hardware changes can shift the training trajectory. Allow space for multiple full Adam checkpoints per CIFAR-10 job.
+See the [protocol](../configs/protocol.json) and [asset manifest](../configs/assets.json). Use Python 3.10, Git, curl, a CUDA-capable NVIDIA GPU and a compatible driver. The original experiments used Python 3.10.19, PyTorch 2.11.0.dev20260124+cu128 and torchvision 0.25.0.dev20260124+cu128. The following [stable wheel pair](https://pytorch.org/get-started/previous-versions/) is a rebuild option. Library and hardware changes can shift the training trajectory. Allow space for multiple full Adam checkpoints per CIFAR-10 job.
 
 ```bash
 python3.10 -m venv .venv-train
@@ -140,14 +149,7 @@ Use a new workspace for a changed training recipe. For a custom sampler, modify 
 
 ## 3. Interpret the tables
 
-| Archived table | Unit and population |
-|---|---|
-| [GMM history](../results/gmm/history_coordinate.csv) | Coordinate MSE at each training checkpoint. The legacy trainer also reports squared 2D distance, twice the coordinate MSE. |
-| [Intervention](../results/gmm/intervention.csv) | Matched and uniform replacement by objective, seed and percentage of off-diagonal intervals. |
-| [5k](../results/cifar10/5k/nfe_per_seed.csv) and [10k](../results/cifar10/10k/nfe_per_seed.csv) CIFAR-10 | Each table has 30 models × 4 inference budgets. `map_mse` uses the first 128 inputs. `pixel_mse` and `fid_real` use 5,000 generations. FID compares Inception features to training-set statistics. |
-| [Time grid](../results/cifar10/10k/grid_per_seed.csv) | Diagnostics on 256 shared trajectories. Grid locations, residuals, and one-step sampling answer different questions. |
-
-The report multiplies some MSE values by 1,000 for display. The CSVs retain the unscaled values. Confidence intervals use paired training seeds with fixed evaluation inputs.
+The [results index](../results/README.md) maps each report figure and table to its CSV, filters and units. It also distinguishes the main CIFAR-10 evaluation from the follow-up runs.
 
 ## 4. Build the final report
 
@@ -165,14 +167,19 @@ The compiled file is `report/main.pdf`.
 
 ## 5. Regenerate the companion figures and lab
 
-From the repository root, with NumPy and Matplotlib installed:
+The README uses Figures 2 and 3 from the report. Export the supplied PDFs from the repository root with Poppler.
 
 ```bash
-python src/verify.py --all --followup
-python src/render.py
-python archive/paper/plots.py
+pdftoppm -scale-to 1600 -png -singlefile report/figures/fig2_crossover.pdf docs/final-crossover
+pdftoppm -scale-to 1200 -png -singlefile report/figures/fig3_relocation.pdf docs/final-relocation
 ```
 
-The verification command replays the archived GMM weights and checks the follow-up result tables. The rendering commands build the companion graphics and offline lab under `docs/` and the earlier manuscript's figures and table fragments under `archive/paper/`. The final report uses the included assets under `report/`.
+For the companion plots and [offline GMM lab](lab.html), install NumPy and Matplotlib, then run
 
-The [experiment index](../results/README.md) describes the evaluation sample counts and links to the result snapshots.
+```bash
+python src/render.py
+```
+
+Open `docs/lab.html` locally to compare samplers on shared inputs. The plots include [GMM samples](samples.png), [CIFAR-10 examples](cifar10.png) and [inference budgets](inference_budget.png).
+
+The [presentation](slides.pdf) covers the earlier one-step study. To regenerate the [earlier manuscript](../archive/paper/) figures and table fragments, run `python archive/paper/plots.py`.

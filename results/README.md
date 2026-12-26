@@ -1,25 +1,35 @@
-# Experiment results
+# Data behind the report
 
-[Final report](../report/main.pdf) · [Reproduction guide](../docs/reproduction.md)
+[Report (PDF)](../report/main.pdf) · [LaTeX](../report/main.tex) · [Code](../src/README.md) · [Reproduction guide](../docs/reproduction.md)
 
-## Main experiments
+The main comparisons use 10,000 updates and paired training seeds (eight for GMM, three for CIFAR-10). Map MSE measures per-coordinate error against the teacher on shared inputs. The CSVs store raw errors. For Tables 1 and 2, multiply MSE by 1,000 and leave FID unchanged.
 
-| Research question | Results | Training and evaluation |
+| Report item | Source data | How to read it |
 | --- | --- | --- |
-| Does changing the objective reverse the Data/Noise contrast? | [GMM histories](gmm/history_coordinate.csv), [paired contrasts](gmm/paired_per_seed.csv), [CIFAR-10 at 10k](cifar10/10k/nfe_per_seed.csv) | Fixed duration distribution. Eight GMM seeds and three CIFAR-10 seeds. |
-| Does moving the query move the preferred training path? | [10k grid](rerun-2026-12-25/A_grid.csv), [50k grid](rerun-2026-12-25/A50_grid.csv), [10k contrasts](rerun-2026-12-25/A_contrasts.csv), [50k contrasts](rerun-2026-12-25/A50_contrasts.csv) | Three interior target intervals, six training paths, eight seeds, and 4,096 common teacher inputs per target. |
-| How do sampler rankings change with inference compute? | [CIFAR-10 at 5k](cifar10/5k/nfe_per_seed.csv), [at 10k](cifar10/10k/nfe_per_seed.csv), [time-pair grid](cifar10/10k/grid_per_seed.csv) | 1, 2, 4 and 8 student evaluations for both objectives and all five samplers. Map MSE in these NFE files uses 128 inputs. FID uses 5,000. |
+| [Fig. 1 · Sampling geometry](../report/figures/fig1_geometry.pdf) | [Definitions](../report/main.tex) · [Derivation](../report/theory.tex) | The map goes from source $t$ to destination $r$. Holding duration fixed isolates interval location. |
+| [Fig. 2](../report/figures/fig2_crossover.pdf) · [Table 1](../report/tables/tab1_endpoints.tex) | [GMM](gmm/history_coordinate.csv) · [CIFAR-10](cifar10/10k/nfe_per_seed.csv) | Filter GMM to `step=10000` and CIFAR-10 to `nfe=1`. Report the mean and sample SD of `map_mse` by objective and sampler. |
+| [Fig. 3 · Interior targets](../report/figures/fig3_relocation.pdf) | [10k grid](rerun-2026-12-25/A_grid.csv) · [50k grid](rerun-2026-12-25/A50_grid.csv) | The heatmaps show seed means at 10k. Rank the six paths **before** averaging to reproduce the win counts below. |
+| [Fig. 4 · Interval errors](../report/figures/fig5_triangle.pdf) | [Time grid](cifar10/10k/grid_per_seed.csv) · [Region averages](cifar10/10k/regions_per_seed.csv) | Compare Beta-L with Data for EMD and Beta-R with Noise for LMD on 256 teacher trajectories. Table 2 uses `region=interior`. |
+| [Fig. 5](../report/figures/fig6_nfe.pdf) · [Table 2](../report/tables/tab3_multistep_fid.tex) | [10k](cifar10/10k/nfe_per_seed.csv) · [Earlier 5k checkpoint](cifar10/5k/nfe_per_seed.csv) | Each NFE is one student evaluation. Use `map_mse` on 128 inputs and `fid_real` on 5,000 generations. The report uses one-step FID. |
+| [Fig. 6 · LMD feedback](../report/figures/fig_app_lmd_feedback.pdf) | [Decomposition](rerun-2026-12-25/C_terms.csv) · [Intervention](gmm/intervention.csv) | Select `n=4096` and `intervals=256`. Subtract Uniform (`interior`) from matched (`boundary`) within each seed at 10% replacement. |
 
-## Supporting experiments
+## Counting wins for interior targets
 
-| Research question | Results | Training and evaluation |
-| --- | --- | --- |
-| Does targeting the boundary improve over broader coverage? | [From a mismatched boundary](gmm/intervention.csv), [from Uniform](rerun-2026-12-25/B_dose.csv) | Separate GMM protocols at 10k. Both use matched replacement masks within each comparison. |
-| How does LMD error decompose on common trajectories? | [Residual and feedback terms](rerun-2026-12-25/C_terms.csv) | The 10% matched and uniform arms. Results include 256 and 4,096 paths and two integration resolutions. |
-| How sensitive is the reversal to the setup? | [Robustness contrasts](rerun-2026-12-25/robustness.csv), [per-seed reruns](rerun-2026-12-25/per_seed.csv) | Includes duration and diagonal settings, parametrisation, mixture spread and optimiser variants. |
-| How do the follow-up mixtures and image interventions perform? | [GMM F series](rerun-2026-12-25/GMM_F23/summary.csv), [13 CIFAR-10 runs](rerun-2026-12-25/cifar10_5k_per_seed.csv), [E pairs](rerun-2026-12-25/E_pairs_5k_full.csv), [G pairs](rerun-2026-12-25/G_pairs_5k_full.csv) | The GMM F series uses eight seeds at 5k and 10k. The image rerun uses 5k training updates and 5,000 evaluation inputs for both Map MSE and FID. |
-| How do diagonal errors relate to generated maps? | [Diagonal diagnostics](rerun-2026-12-25/I6_diagonal.csv) | Descriptive averages over the eleven diagonal time points, linked to historical map and FID records. |
+For each budget, group the grid by `objective`, `target` and `seed`. Each group contains six values of `mse_per_coordinate`, evaluated on 4,096 common inputs. For target $i$, EMD predicts $R_i$ (fixed destination) and LMD predicts $T_i$ (fixed source).
 
-Map MSE is reported per coordinate. Within a matched comparison, negative target-minus-control differences favour the target. The original GMM intervention file also has a legacy `map_mse` column that sums over coordinates. Use `map_mse_per_coordinate` for comparisons with the other tables.
+- **48/48 paired wins** compare $R_i$ and $T_i$ for the same target.
+- **47/48 first places** require the predicted path to beat all five alternatives.
 
-The [follow-up snapshot](rerun-2026-12-25/README.md) contains checksums, run records and protocols. `python src/verify.py --all --followup` replays the historical GMM weights and checks the published numerical results. The follow-up snapshot does not include new weights.
+The counts hold separately at 10k and 50k updates. The [10k](rerun-2026-12-25/A_contrasts.csv) and [50k](rerun-2026-12-25/A50_contrasts.csv) contrast files already aggregate across targets. [The verifier](../src/verify.py) computes both counts from the grids.
+
+## Additional experiments
+
+| Question | Records |
+| --- | --- |
+| How early does the reversal appear? | [Paired GMM contrasts by training step](gmm/paired_per_seed.csv) |
+| How much training mass should move to the matched boundary? | [Starting from the opposite boundary](gmm/intervention.csv) · [Starting from Uniform](rerun-2026-12-25/B_dose.csv) · [Decomposition plot](../docs/mechanism.png) |
+| When does the reversal fail? | [Appendix C](../report/appendix.tex) · [Robustness contrasts](rerun-2026-12-25/robustness.csv) · [Per-seed results](rerun-2026-12-25/per_seed.csv) |
+| How do mixtures and image interventions perform? | [GMM mixtures](rerun-2026-12-25/GMM_F23/summary.csv) · [13 CIFAR-10 runs](rerun-2026-12-25/cifar10_5k_per_seed.csv) · [E pairs](rerun-2026-12-25/E_pairs_5k_full.csv) · [G pairs](rerun-2026-12-25/G_pairs_5k_full.csv) |
+| How accurate are diagonal velocities? | [Eleven-time-point averages](rerun-2026-12-25/I6_diagonal.csv) |
+
+In `gmm/intervention.csv`, use `map_mse_per_coordinate`. Its older `map_mse` field sums both coordinates. The [follow-up snapshot](rerun-2026-12-25/README.md) uses `pixel_mse` for CIFAR-10 map error over 5,000 inputs. Keep those runs separate from the 128-input NFE comparison.
